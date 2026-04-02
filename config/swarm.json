@@ -115,6 +115,32 @@
           ],
           "deny": ["browser", "session_write"]
         }
+      },
+      {
+        "id": "blogger",
+        "name": "博客生成专家",
+        "workspace": "./src/blogger",
+        "model": {
+          "provider": "${MODEL_PROVIDER}",
+          "id": "${BLOGGER_MODEL:-qwen-plus}",
+          "stream": true
+        },
+        "identity": {
+          "name": "博主",
+          "emoji": "📝"
+        },
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit",
+            "fetch",
+            "call_agent", "session_read"
+          ],
+          "deny": ["exec", "browser", "web_search", "session_write"]
+        }
       }
     ]
   },
@@ -175,7 +201,7 @@
       "enabled": true,
       "protocol": "internal",
       "stream": true,
-      "allow": ["supervisor", "researcher", "writer", "coder"]
+      "allow": ["supervisor", "researcher", "writer", "coder", "blogger"]
     },
     "bindings": [
       {
