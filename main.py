@@ -1,0 +1,28 @@
+"""SwarmAgent — FastAPI 入口"""
+import uvicorn
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
+
+from app.api.chat import router as chat_router
+from app.api.sessions import router as sessions_router
+from app.api.health import router as health_router
+
+app = FastAPI(title="SwarmAgent", version="0.1.0")
+
+# API routers
+app.include_router(health_router)
+app.include_router(chat_router, prefix="/v1")
+app.include_router(sessions_router, prefix="/v1")
+
+# Static files (frontend)
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/static/index.html")
+
+
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwarmAgent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f1117; color: #e2e8f0; height: 100vh; display: flex; }
+
+  /* Sidebar */
+  #sidebar {
+    width: 240px; min-width: 200px; background: #1a1d27; border-right: 1px solid #2d3148;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #sidebar-header { padding: 16px; font-weight: 700; font-size: 15px; color: #a78bfa; border-bottom: 1px solid #2d3148; }
+  #new-session-btn {
+    margin: 10px 12px; padding: 8px 12px; background: #6d28d9; color: #fff;
+    border: none; border-radius: 8px; cursor: pointer; font-size: 13px; text-align: left;
+  }
+  #new-session-btn:hover { background: #7c3aed; }
+  #session-list { flex: 1; overflow-y: auto; }
+  .session-item {
+    padding: 10px 14px; cursor: pointer; font-size: 12px; color: #94a3b8;
+    border-bottom: 1px solid #1e2130; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .session-item:hover { background: #252840; color: #e2e8f0; }
+  .session-item.active { background: #2d3148; color: #a78bfa; font-weight: 600; }
+
+  /* Main area */
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #chat-header {
+    padding: 14px 20px; background: #1a1d27; border-bottom: 1px solid #2d3148;
+    font-size: 13px; color: #64748b; display: flex; align-items: center; gap: 8px;
+  }
+  #session-id-display { font-family: monospace; font-size: 11px; color: #475569; }
+
+  /* Messages */
+  #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+
+  /* Agent switch banner */
+  .agent-switch-banner {
+    display: flex; align-items: center; gap: 8px; padding: 6px 14px;
+    background: #1e2130; border-radius: 20px; font-size: 12px; color: #64748b;
+    align-self: center;
+  }
+  .agent-switch-banner .arrow { color: #a78bfa; }
+
+  /* Message bubbles */
+  .message { display: flex; flex-direction: column; max-width: 85%; }
+  .message.user { align-self: flex-end; align-items: flex-end; }
+  .message.agent { align-self: flex-start; }
+
+  .agent-label {
+    font-size: 11px; font-weight: 700; margin-bottom: 4px; padding: 0 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+
+  .bubble {
+    padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.7;
+    max-width: 100%; word-break: break-word;
+  }
+  .message.user .bubble { background: #6d28d9; color: #fff; border-radius: 12px 12px 2px 12px; }
+  .message.agent .bubble { background: #1e2130; border: 1px solid #2d3148; border-radius: 2px 12px 12px 12px; }
+
+  /* Agent colors */
+  .agent-supervisor .agent-label { color: #60a5fa; }
+  .agent-supervisor .bubble { border-color: #1e3a5f; }
+  .agent-researcher .agent-label { color: #34d399; }
+  .agent-researcher .bubble { border-color: #064e3b; }
+  .agent-writer .agent-label { color: #fb923c; }
+  .agent-writer .bubble { border-color: #7c2d12; }
+  .agent-coder .agent-label { color: #c084fc; }
+  .agent-coder .bubble { border-color: #4c1d95; }
+  .agent-blogger .agent-label { color: #f472b6; }
+  .agent-blogger .bubble { border-color: #831843; }
+
+  /* Markdown inside bubbles */
+  .bubble h1,.bubble h2,.bubble h3 { margin: 12px 0 6px; color: #c7d2fe; }
+  .bubble p { margin: 6px 0; }
+  .bubble ul,.bubble ol { margin: 6px 0 6px 20px; }
+  .bubble code { background: #0d1117; padding: 2px 5px; border-radius: 4px; font-size: 13px; color: #86efac; }
+  .bubble pre { background: #0d1117; padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+  .bubble pre code { background: none; padding: 0; color: inherit; }
+  .bubble blockquote { border-left: 3px solid #6d28d9; padding-left: 12px; color: #94a3b8; margin: 8px 0; }
+  .bubble table { border-collapse: collapse; margin: 8px 0; width: 100%; }
+  .bubble th,.bubble td { border: 1px solid #2d3148; padding: 6px 10px; text-align: left; }
+  .bubble th { background: #1a1d27; }
+
+  /* Tool call display */
+  .tool-event {
+    font-size: 11px; color: #64748b; padding: 4px 10px; background: #131520;
+    border-radius: 6px; border-left: 2px solid #334155; margin: 4px 0; font-family: monospace;
+  }
+
+  /* Typing cursor */
+  .typing-cursor::after { content: "▋"; animation: blink 0.7s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Input area */
+  #input-area {
+    padding: 16px 20px; background: #1a1d27; border-top: 1px solid #2d3148;
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+  #msg-input {
+    flex: 1; padding: 10px 14px; background: #0f1117; border: 1px solid #2d3148;
+    border-radius: 10px; color: #e2e8f0; font-size: 14px; resize: none;
+    outline: none; line-height: 1.5; max-height: 160px; overflow-y: auto;
+    font-family: inherit;
+  }
+  #msg-input:focus { border-color: #6d28d9; }
+  #send-btn {
+    padding: 10px 18px; background: #6d28d9; color: #fff; border: none;
+    border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600;
+    white-space: nowrap;
+  }
+  #send-btn:hover:not(:disabled) { background: #7c3aed; }
+  #send-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Context injection panel */
+  #ctx-panel {
+    position: fixed; right: 20px; bottom: 80px; width: 340px;
+    background: #1a1d27; border: 1px solid #2d3148; border-radius: 12px;
+    padding: 14px; display: none; z-index: 100; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+  #ctx-panel h4 { font-size: 13px; color: #a78bfa; margin-bottom: 8px; }
+  #ctx-textarea {
+    width: 100%; height: 100px; background: #0f1117; border: 1px solid #2d3148;
+    color: #e2e8f0; border-radius: 8px; padding: 8px; font-size: 13px; resize: none;
+    font-family: inherit; outline: none;
+  }
+  #ctx-save-btn {
+    margin-top: 8px; padding: 6px 14px; background: #6d28d9; color: #fff;
+    border: none; border-radius: 6px; cursor: pointer; font-size: 13px;
+  }
+  #ctx-toggle {
+    position: fixed; right: 20px; bottom: 20px; width: 44px; height: 44px;
+    background: #1a1d27; border: 1px solid #2d3148; border-radius: 50%;
+    cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center;
+    z-index: 101; color: #94a3b8;
+  }
+  #ctx-toggle:hover { border-color: #6d28d9; color: #a78bfa; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2d3148; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">🐝 SwarmAgent</div>
+  <button id="new-session-btn">+ 新建会话</button>
+  <div id="session-list"></div>
+</div>
+
+<div id="main">
+  <div id="chat-header">
+    <span>会话 ID：</span>
+    <span id="session-id-display">—</span>
+  </div>
+  <div id="messages"></div>
+  <div id="input-area">
+    <textarea id="msg-input" rows="1" placeholder="输入消息，Shift+Enter 换行，Enter 发送…"></textarea>
+    <button id="send-btn">发送</button>
+  </div>
+</div>
+
+<div id="ctx-toggle" title="注入会话上下文">⚙</div>
+<div id="ctx-panel">
+  <h4>会话上下文注入</h4>
+  <textarea id="ctx-textarea" placeholder="在此输入要注入的上下文指令…"></textarea>
+  <button id="ctx-save-btn">保存并注入</button>
+</div>
+
+<script>
+const AGENT_META = {
+  supervisor: { label: '🎯 协调者', color: 'agent-supervisor' },
+  researcher:  { label: '🔍 研究员', color: 'agent-researcher' },
+  writer:      { label: '✍️ 创作者', color: 'agent-writer' },
+  coder:       { label: '⚡ 工程师', color: 'agent-coder' },
+  blogger:     { label: '📝 博主',   color: 'agent-blogger' },
+};
+
+marked.setOptions({ breaks: true });
+
+// ── State ──────────────────────────────────────────────────────────
+let currentSessionId = null;
+let currentAgentId = 'supervisor';
+let currentBubble = null;   // DOM element currently streaming into
+let currentBubbleText = ''; // raw markdown accumulating
+let streaming = false;
+
+// ── DOM refs ───────────────────────────────────────────────────────
+const messagesEl = document.getElementById('messages');
+const msgInput   = document.getElementById('msg-input');
+const sendBtn    = document.getElementById('send-btn');
+const sessionIdDisplay = document.getElementById('session-id-display');
+
+// ── Session management ─────────────────────────────────────────────
+async function loadSessions() {
+  try {
+    const res = await fetch('/v1/sessions');
+    const data = await res.json();
+    renderSessionList(data.sessions || []);
+  } catch (e) { console.warn('load sessions failed', e); }
+}
+
+function renderSessionList(sessions) {
+  const list = document.getElementById('session-list');
+  list.innerHTML = '';
+  sessions.forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'session-item' + (s.id === currentSessionId ? ' active' : '');
+    el.textContent = s.id.slice(0, 8) + '…';
+    el.title = s.id;
+    el.onclick = () => switchSession(s.id);
+    list.appendChild(el);
+  });
+}
+
+async function switchSession(id) {
+  currentSessionId = id;
+  sessionIdDisplay.textContent = id.slice(0, 8) + '…';
+  messagesEl.innerHTML = '';
+  currentBubble = null;
+  currentBubbleText = '';
+
+  try {
+    const res = await fetch(`/v1/sessions/${id}`);
+    const data = await res.json();
+    // Replay history
+    (data.history || []).forEach(ev => {
+      if (ev.role === 'user') addUserMessage(ev.content);
+      else if (ev.role === 'assistant') addAgentMessage('supervisor', ev.content);
+    });
+  } catch (e) { console.warn(e); }
+
+  await loadSessions();
+}
+
+document.getElementById('new-session-btn').onclick = () => {
+  currentSessionId = null;
+  messagesEl.innerHTML = '';
+  currentBubble = null;
+  currentBubbleText = '';
+  sessionIdDisplay.textContent = '—';
+};
+
+// ── Message rendering ─────────────────────────────────────────────
+function addUserMessage(text) {
+  const el = document.createElement('div');
+  el.className = 'message user';
+  el.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
+  messagesEl.appendChild(el);
+  scrollBottom();
+}
+
+function addAgentMessage(agentId, markdown) {
+  const meta = AGENT_META[agentId] || { label: agentId, color: '' };
+  const el = document.createElement('div');
+  el.className = `message agent ${meta.color}`;
+  el.innerHTML = `<div class="agent-label">${meta.label}</div><div class="bubble"></div>`;
+  messagesEl.appendChild(el);
+  const bubble = el.querySelector('.bubble');
+  if (markdown) {
+    bubble.innerHTML = marked.parse(markdown);
+    hljs.highlightAll();
+  }
+  scrollBottom();
+  return bubble;
+}
+
+function addAgentSwitchBanner(fromId, toId) {
+  const fromMeta = AGENT_META[fromId] || { label: fromId };
+  const toMeta   = AGENT_META[toId]   || { label: toId };
+  const el = document.createElement('div');
+  el.className = 'agent-switch-banner';
+  el.innerHTML = `${fromMeta.label} <span class="arrow">→</span> ${toMeta.label}`;
+  messagesEl.appendChild(el);
+  scrollBottom();
+}
+
+function addToolEvent(agentId, type, name) {
+  const el = document.createElement('div');
+  el.className = 'tool-event';
+  el.textContent = `[${agentId}] ${type}: ${name}`;
+  messagesEl.appendChild(el);
+  scrollBottom();
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function scrollBottom() {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ── SSE streaming ──────────────────────────────────────────────────
+async function sendMessage(text) {
+  if (!text.trim() || streaming) return;
+
+  streaming = true;
+  sendBtn.disabled = true;
+  addUserMessage(text);
+
+  currentBubble = null;
+  currentBubbleText = '';
+  currentAgentId = 'supervisor';
+
+  const body = { message: text };
+  if (currentSessionId) body.session_id = currentSessionId;
+
+  const response = await fetch(`/v1/agents/supervisor/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  // Extract session id from header
+  const newSessionId = response.headers.get('X-Session-Id');
+  if (newSessionId) {
+    currentSessionId = newSessionId;
+    sessionIdDisplay.textContent = newSessionId.slice(0, 8) + '…';
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+
+    // SSE lines
+    const lines = buf.split('\n');
+    buf = lines.pop(); // keep incomplete line
+
+    for (const line of lines) {
+      if (!line.startsWith('data: ')) continue;
+      const raw = line.slice(6).trim();
+      if (!raw) continue;
+      try {
+        const evt = JSON.parse(raw);
+        handleSSEEvent(evt);
+      } catch {}
+    }
+  }
+
+  // Finalize last bubble
+  flushBubble();
+  streaming = false;
+  sendBtn.disabled = false;
+  await loadSessions();
+}
+
+function handleSSEEvent(evt) {
+  switch (evt.type) {
+    case 'token':
+      ensureBubble(evt.agent_id);
+      currentBubbleText += evt.content;
+      // Live render: show plain text while streaming, render MD on done
+      currentBubble.classList.add('typing-cursor');
+      currentBubble.textContent = currentBubbleText;
+      scrollBottom();
+      break;
+
+    case 'agent_switch':
+      flushBubble();
+      addAgentSwitchBanner(evt.from, evt.to);
+      currentAgentId = evt.to;
+      currentBubble = null;
+      currentBubbleText = '';
+      break;
+
+    case 'tool_call':
+      addToolEvent(evt.agent_id, '→ tool', evt.tool);
+      break;
+
+    case 'tool_result':
+      addToolEvent(evt.agent_id, '← result', evt.tool);
+      break;
+
+    case 'error':
+      flushBubble();
+      const errEl = addAgentMessage(evt.agent_id || 'supervisor', `**错误**: ${evt.message}`);
+      break;
+
+    case 'done':
+      flushBubble();
+      break;
+  }
+}
+
+function ensureBubble(agentId) {
+  if (!currentBubble || currentAgentId !== agentId) {
+    if (currentBubble) flushBubble();
+    currentAgentId = agentId;
+    currentBubble = addAgentMessage(agentId, '');
+    currentBubbleText = '';
+  }
+}
+
+function flushBubble() {
+  if (!currentBubble || !currentBubbleText) return;
+  currentBubble.classList.remove('typing-cursor');
+  currentBubble.innerHTML = marked.parse(currentBubbleText);
+  hljs.highlightAll();
+  currentBubble = null;
+  currentBubbleText = '';
+  scrollBottom();
+}
+
+// ── Input handling ─────────────────────────────────────────────────
+msgInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    const text = msgInput.value;
+    msgInput.value = '';
+    msgInput.style.height = 'auto';
+    sendMessage(text);
+  }
+});
+msgInput.addEventListener('input', () => {
+  msgInput.style.height = 'auto';
+  msgInput.style.height = Math.min(msgInput.scrollHeight, 160) + 'px';
+});
+sendBtn.onclick = () => {
+  const text = msgInput.value;
+  msgInput.value = '';
+  msgInput.style.height = 'auto';
+  sendMessage(text);
+};
+
+// ── Context injection ──────────────────────────────────────────────
+const ctxToggle  = document.getElementById('ctx-toggle');
+const ctxPanel   = document.getElementById('ctx-panel');
+const ctxSaveBtn = document.getElementById('ctx-save-btn');
+const ctxTextarea= document.getElementById('ctx-textarea');
+
+ctxToggle.onclick = () => {
+  ctxPanel.style.display = ctxPanel.style.display === 'none' ? 'block' : 'none';
+};
+
+ctxSaveBtn.onclick = async () => {
+  if (!currentSessionId) { alert('请先开始一个会话'); return; }
+  await fetch(`/v1/sessions/${currentSessionId}/context`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content: ctxTextarea.value }),
+  });
+  ctxPanel.style.display = 'none';
+};
+
+// ── Init ───────────────────────────────────────────────────────────
+loadSessions();
+msgInput.focus();
+</script>
+</body>
+</html>
