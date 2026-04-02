@@ -37,6 +37,15 @@ async def update_context(session_id: str, body: ContextUpdate):
     return {"ok": True, "session_id": session_id}
 
 
+@router.delete("/sessions/{session_id}")
+async def delete_session(session_id: str):
+    """Delete a session and all its data."""
+    if not session_manager.session_exists(session_id):
+        raise HTTPException(status_code=404, detail="Session not found")
+    session_manager.delete_session(session_id)
+    return {"ok": True}
+
+
 @router.delete("/sessions/{session_id}/context")
 async def clear_context(session_id: str):
     session_manager.write_context(session_id, "")

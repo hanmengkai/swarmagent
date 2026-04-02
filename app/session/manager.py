@@ -56,6 +56,16 @@ def list_sessions() -> list[dict]:
     return sessions
 
 
+def delete_session(session_id: str) -> bool:
+    """Delete a session directory and all its contents."""
+    import shutil
+    session_dir = SESSIONS_DIR / session_id
+    if not session_dir.exists():
+        return False
+    shutil.rmtree(session_dir)
+    return True
+
+
 def check_signal(session_id: str, signal_name: str) -> str | None:
     """Check for a signal file (e.g. 'pause', 'inject-<timestamp>')."""
     signals_dir = SESSIONS_DIR / session_id / "signals"

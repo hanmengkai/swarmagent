@@ -26,9 +26,18 @@
   .session-item {
     padding: 10px 14px; cursor: pointer; font-size: 12px; color: #94a3b8;
     border-bottom: 1px solid #1e2130; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
   }
   .session-item:hover { background: #252840; color: #e2e8f0; }
   .session-item.active { background: #2d3148; color: #a78bfa; font-weight: 600; }
+  .session-item-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session-delete-btn {
+    flex-shrink: 0; display: none; width: 18px; height: 18px;
+    background: none; border: none; color: #64748b; cursor: pointer;
+    font-size: 14px; line-height: 1; border-radius: 4px; padding: 0;
+  }
+  .session-item:hover .session-delete-btn { display: flex; align-items: center; justify-content: center; }
+  .session-delete-btn:hover { color: #f87171; background: #2d1a1a; }
 
   /* Main area */
   #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
@@ -102,8 +111,8 @@
 
   /* Input area */
   #input-area {
-    padding: 16px 20px; background: #1a1d27; border-top: 1px solid #2d3148;
-    display: flex; gap: 10px; align-items: flex-end;
+    padding: 12px 16px; background: #1a1d27; border-top: 1px solid #2d3148;
+    display: flex; gap: 8px; align-items: flex-end; position: relative;
   }
   #msg-input {
     flex: 1; padding: 10px 14px; background: #0f1117; border: 1px solid #2d3148;
@@ -120,11 +129,20 @@
   #send-btn:hover:not(:disabled) { background: #7c3aed; }
   #send-btn:disabled { opacity: 0.4; cursor: default; }
 
-  /* Context injection panel */
+  /* Context toggle button — inline in input area */
+  #ctx-toggle {
+    width: 36px; height: 36px; flex-shrink: 0;
+    background: #1a1d27; border: 1px solid #2d3148; border-radius: 8px;
+    cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center;
+    color: #94a3b8; position: relative;
+  }
+  #ctx-toggle:hover { border-color: #6d28d9; color: #a78bfa; }
+
+  /* Context injection panel — anchored to #input-area, pops up above toggle */
   #ctx-panel {
-    position: fixed; right: 20px; bottom: 80px; width: 340px;
+    position: absolute; bottom: calc(100% + 8px); left: 0; width: 340px;
     background: #1a1d27; border: 1px solid #2d3148; border-radius: 12px;
-    padding: 14px; display: none; z-index: 100; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    padding: 14px; display: none; z-index: 500; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
   }
   #ctx-panel h4 { font-size: 13px; color: #a78bfa; margin-bottom: 8px; }
   #ctx-textarea {
@@ -136,13 +154,47 @@
     margin-top: 8px; padding: 6px 14px; background: #6d28d9; color: #fff;
     border: none; border-radius: 6px; cursor: pointer; font-size: 13px;
   }
-  #ctx-toggle {
-    position: fixed; right: 20px; bottom: 20px; width: 44px; height: 44px;
-    background: #1a1d27; border: 1px solid #2d3148; border-radius: 50%;
-    cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center;
-    z-index: 101; color: #94a3b8;
+
+  /* Final output panel */
+  #output-panel {
+    width: 0; min-width: 0; background: #13151f; border-left: 1px solid #2d3148;
+    display: flex; flex-direction: column; overflow: hidden;
+    transition: width 0.25s ease, min-width 0.25s ease;
   }
-  #ctx-toggle:hover { border-color: #6d28d9; color: #a78bfa; }
+  #output-panel.open { width: 420px; min-width: 320px; }
+  #output-panel-header {
+    padding: 12px 16px; background: #1a1d27; border-bottom: 1px solid #2d3148;
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  #output-panel-header span { font-size: 13px; font-weight: 700; color: #a78bfa; }
+  #output-panel-actions { display: flex; gap: 6px; }
+  #output-copy-btn, #output-close-btn {
+    padding: 4px 10px; font-size: 12px; border: 1px solid #2d3148; background: #0f1117;
+    color: #94a3b8; border-radius: 6px; cursor: pointer;
+  }
+  #output-copy-btn:hover { border-color: #6d28d9; color: #a78bfa; }
+  #output-close-btn:hover { border-color: #475569; color: #e2e8f0; }
+  #output-body {
+    flex: 1; overflow-y: auto; padding: 20px; font-size: 14px; line-height: 1.8;
+    color: #e2e8f0;
+  }
+  /* Markdown styles inside output panel */
+  #output-body h1,#output-body h2,#output-body h3 { margin: 16px 0 8px; color: #c7d2fe; }
+  #output-body h1 { font-size: 20px; border-bottom: 1px solid #2d3148; padding-bottom: 6px; }
+  #output-body h2 { font-size: 17px; }
+  #output-body h3 { font-size: 15px; }
+  #output-body p { margin: 8px 0; }
+  #output-body ul,#output-body ol { margin: 8px 0 8px 22px; }
+  #output-body li { margin: 4px 0; }
+  #output-body code { background: #0d1117; padding: 2px 5px; border-radius: 4px; font-size: 13px; color: #86efac; }
+  #output-body pre { background: #0d1117; padding: 14px; border-radius: 8px; overflow-x: auto; margin: 10px 0; }
+  #output-body pre code { background: none; padding: 0; color: inherit; }
+  #output-body blockquote { border-left: 3px solid #6d28d9; padding-left: 12px; color: #94a3b8; margin: 10px 0; }
+  #output-body table { border-collapse: collapse; margin: 10px 0; width: 100%; }
+  #output-body th,#output-body td { border: 1px solid #2d3148; padding: 7px 12px; text-align: left; }
+  #output-body th { background: #1a1d27; }
+  #output-body a { color: #a78bfa; text-decoration: underline; }
+  #output-placeholder { color: #334155; font-size: 13px; text-align: center; margin-top: 60px; line-height: 2; }
 
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -164,16 +216,28 @@
   </div>
   <div id="messages"></div>
   <div id="input-area">
+    <div id="ctx-panel">
+      <h4>会话上下文注入</h4>
+      <textarea id="ctx-textarea" placeholder="在此输入要注入的上下文指令…"></textarea>
+      <button id="ctx-save-btn">保存并注入</button>
+    </div>
+    <div id="ctx-toggle" title="注入会话上下文">⚙</div>
     <textarea id="msg-input" rows="1" placeholder="输入消息，Shift+Enter 换行，Enter 发送…"></textarea>
     <button id="send-btn">发送</button>
   </div>
 </div>
 
-<div id="ctx-toggle" title="注入会话上下文">⚙</div>
-<div id="ctx-panel">
-  <h4>会话上下文注入</h4>
-  <textarea id="ctx-textarea" placeholder="在此输入要注入的上下文指令…"></textarea>
-  <button id="ctx-save-btn">保存并注入</button>
+<div id="output-panel">
+  <div id="output-panel-header">
+    <span>📄 最终文案</span>
+    <div id="output-panel-actions">
+      <button id="output-copy-btn">复制</button>
+      <button id="output-close-btn">收起</button>
+    </div>
+  </div>
+  <div id="output-body">
+    <div id="output-placeholder">完成对话后<br>最终文案将在此展示</div>
+  </div>
 </div>
 
 <script>
@@ -193,6 +257,7 @@ let currentAgentId = 'supervisor';
 let currentBubble = null;   // DOM element currently streaming into
 let currentBubbleText = ''; // raw markdown accumulating
 let streaming = false;
+let lastAgentText = '';     // tracks last agent's full text for final output panel
 
 // ── DOM refs ───────────────────────────────────────────────────────
 const messagesEl = document.getElementById('messages');
@@ -215,11 +280,31 @@ function renderSessionList(sessions) {
   sessions.forEach(s => {
     const el = document.createElement('div');
     el.className = 'session-item' + (s.id === currentSessionId ? ' active' : '');
-    el.textContent = s.id.slice(0, 8) + '…';
-    el.title = s.id;
-    el.onclick = () => switchSession(s.id);
+    el.innerHTML = `
+      <span class="session-item-label" title="${s.id}">${s.id.slice(0, 8)}…</span>
+      <button class="session-delete-btn" title="删除会话">×</button>
+    `;
+    el.querySelector('.session-item-label').onclick = () => switchSession(s.id);
+    el.querySelector('.session-delete-btn').onclick = (e) => {
+      e.stopPropagation();
+      deleteSession(s.id);
+    };
     list.appendChild(el);
   });
+}
+
+async function deleteSession(id) {
+  if (!confirm('确定删除此会话？')) return;
+  await fetch(`/v1/sessions/${id}`, { method: 'DELETE' });
+  if (currentSessionId === id) {
+    currentSessionId = null;
+    messagesEl.innerHTML = '';
+    currentBubble = null;
+    currentBubbleText = '';
+    lastAgentText = '';
+    sessionIdDisplay.textContent = '—';
+  }
+  await loadSessions();
 }
 
 async function switchSession(id) {
@@ -228,6 +313,7 @@ async function switchSession(id) {
   messagesEl.innerHTML = '';
   currentBubble = null;
   currentBubbleText = '';
+  lastAgentText = '';
 
   try {
     const res = await fetch(`/v1/sessions/${id}`);
@@ -310,6 +396,7 @@ async function sendMessage(text) {
 
   currentBubble = null;
   currentBubbleText = '';
+  lastAgentText = '';
   currentAgentId = 'supervisor';
 
   const body = { message: text };
@@ -364,6 +451,7 @@ function handleSSEEvent(evt) {
     case 'token':
       ensureBubble(evt.agent_id);
       currentBubbleText += evt.content;
+      lastAgentText = currentBubbleText;
       // Live render: show plain text while streaming, render MD on done
       currentBubble.classList.add('typing-cursor');
       currentBubble.textContent = currentBubbleText;
@@ -388,11 +476,12 @@ function handleSSEEvent(evt) {
 
     case 'error':
       flushBubble();
-      const errEl = addAgentMessage(evt.agent_id || 'supervisor', `**错误**: ${evt.message}`);
+      addAgentMessage(evt.agent_id || 'supervisor', `**错误**: ${evt.message}`);
       break;
 
     case 'done':
       flushBubble();
+      if (lastAgentText.trim()) showFinalOutput(lastAgentText);
       break;
   }
 }
@@ -443,9 +532,13 @@ const ctxPanel   = document.getElementById('ctx-panel');
 const ctxSaveBtn = document.getElementById('ctx-save-btn');
 const ctxTextarea= document.getElementById('ctx-textarea');
 
-ctxToggle.onclick = () => {
+ctxToggle.onclick = (e) => {
+  e.stopPropagation();
   ctxPanel.style.display = ctxPanel.style.display === 'none' ? 'block' : 'none';
 };
+document.addEventListener('click', (e) => {
+  if (!ctxToggle.contains(e.target)) ctxPanel.style.display = 'none';
+});
 
 ctxSaveBtn.onclick = async () => {
   if (!currentSessionId) { alert('请先开始一个会话'); return; }
@@ -456,6 +549,29 @@ ctxSaveBtn.onclick = async () => {
   });
   ctxPanel.style.display = 'none';
 };
+
+// ── Final output panel ─────────────────────────────────────────────
+const outputPanel    = document.getElementById('output-panel');
+const outputBody     = document.getElementById('output-body');
+const outputCopyBtn  = document.getElementById('output-copy-btn');
+const outputCloseBtn = document.getElementById('output-close-btn');
+let finalOutputText  = '';
+
+function showFinalOutput(markdown) {
+  if (!markdown.trim()) return;
+  finalOutputText = markdown;
+  outputBody.innerHTML = marked.parse(markdown);
+  hljs.highlightAll();
+  outputPanel.classList.add('open');
+}
+
+outputCopyBtn.onclick = () => {
+  navigator.clipboard.writeText(finalOutputText).then(() => {
+    outputCopyBtn.textContent = '已复制';
+    setTimeout(() => { outputCopyBtn.textContent = '复制'; }, 2000);
+  });
+};
+outputCloseBtn.onclick = () => { outputPanel.classList.remove('open'); };
 
 // ── Init ───────────────────────────────────────────────────────────
 loadSessions();
