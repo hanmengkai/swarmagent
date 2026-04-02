@@ -1,0 +1,135 @@
+{
+  "$schema": "https://openclaw.ai/schema/config.json",
+  
+  "agents": {
+    "defaults": {
+      "workspace": "~/.openclaw/workspace",
+      "model": "modelstudio/qwen3.5-plus",
+      "compaction": {
+        "mode": "safeguard",
+        "threshold": 50000
+      },
+      "groupChat": {
+        "mentionPatterns": ["@supervisor", "@swarm", "@蜂群"]
+      },
+      "subagents": {
+        "maxConcurrent": 4,
+        "timeoutSeconds": 300
+      }
+    },
+    "list": [
+      {
+        "id": "supervisor",
+        "name": "蜂群协调者",
+        "default": true,
+        "workspace": "/app/work/swarmAgent/src/supervisor",
+        "agentDir": "~/.openclaw/agents/supervisor/agent",
+        "model": "modelstudio/qwen3.5-plus",
+        "identity": {
+          "name": "蜂群协调者",
+          "emoji": "🎯"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit", "exec",
+            "sessions_list", "sessions_history", "sessions_send", "sessions_spawn",
+            "session_status", "subagents",
+            "web_search", "web_fetch", "browser"
+          ],
+          "deny": []
+        }
+      },
+      {
+        "id": "researcher",
+        "name": "信息研究员",
+        "workspace": "/app/work/swarmAgent/src/researcher",
+        "agentDir": "~/.openclaw/agents/researcher/agent",
+        "model": "modelstudio/glm-4.7",
+        "identity": {
+          "name": "研究员",
+          "emoji": "🔍"
+        },
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "allow": [
+            "read", "write",
+            "web_search", "web_fetch", "browser",
+            "sessions_send", "session_status"
+          ],
+          "deny": ["exec", "edit", "apply_patch"]
+        }
+      },
+      {
+        "id": "writer",
+        "name": "内容创作者",
+        "workspace": "/app/work/swarmAgent/src/writer",
+        "agentDir": "~/.openclaw/agents/writer/agent",
+        "model": "modelstudio/qwen3.5-plus",
+        "identity": {
+          "name": "创作者",
+          "emoji": "✍️"
+        },
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit",
+            "web_search", "web_fetch",
+            "sessions_send", "session_status"
+          ],
+          "deny": ["exec", "browser", "apply_patch"]
+        }
+      },
+      {
+        "id": "coder",
+        "name": "代码工程师",
+        "workspace": "/app/work/swarmAgent/src/coder",
+        "agentDir": "~/.openclaw/agents/coder/agent",
+        "model": "modelstudio/qwen3-coder-plus",
+        "identity": {
+          "name": "工程师",
+          "emoji": "⚡"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit", "apply_patch", "exec",
+            "sessions_send", "session_status"
+          ],
+          "deny": ["browser"]
+        }
+      }
+    ]
+  },
+
+  "bindings": [
+    {
+      "agentId": "supervisor",
+      "match": { "channel": "webchat" }
+    }
+  ],
+
+  "tools": {
+    "agentToAgent": {
+      "enabled": true,
+      "allow": ["supervisor", "researcher", "writer", "coder"]
+    }
+  },
+
+  "channels": {
+    "webchat": {
+      "enabled": true
+    }
+  },
+
+  "memory": {
+    "backend": "qmd",
+    "qmd": {
+      "includeDefaultMemory": true
+    }
+  }
+}
