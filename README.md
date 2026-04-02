@@ -1,25 +1,23 @@
-# SwarmAgent 蜂群模板方案
+# SwarmAgent 蜂群 Agent 模板
 
 ## 架构概述
 
-本模板基于 OpenClaw 2026.2+ 最新多 Agent 架构，实现一个可扩展的蜂群协作系统。
-
-### 核心设计理念
+一个**平台无关**的蜂群 Agent 协作模板，采用 Supervisor + Specialist 分层架构，支持四种协作模式。
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                      用户请求入口                            │
 └─────────────────────────────────────────────────────────────┘
-                              │
+                              │  SSE 流式响应
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
-│              Supervisor Agent (协调者/主脑)                   │
+│              Supervisor Agent（协调者/主脑）                  │
 │  - 任务理解与分解                                            │
 │  - 智能路由分发                                              │
 │  - 结果聚合与质量把控                                        │
-│  - 异常处理与容错                                            │
+│  - 会话上下文管理                                            │
 └─────────────────────────────────────────────────────────────┘
-                              │
+                              │  call_agent / spawn_agent
         ┌─────────────────────┼─────────────────────┐
         │                     │                     │
         ▼                     ▼                     ▼
@@ -27,290 +25,203 @@
 │ Specialist 1 │    │ Specialist 2 │    │ Specialist N │
 │ (领域专家)    │    │ (领域专家)    │    │ (领域专家)    │
 └──────────────┘    └──────────────┘    └──────────────┘
+        │                     │                     │
+        └──────── MCP Skills（通用工具协议） ─────────┘
 ```
+
+### 核心特性
+
+| 特性 | 说明 |
+|------|------|
+| **平台无关** | 不绑定任何 Agent 框架，可接入 LangGraph、CrewAI、自建网关等 |
+| **MCP Skills** | 遵循 Model Context Protocol，直接加载数百个开源 skill |
+| **会话体系** | 每次交互绑定 session_id，支持上下文干预与历史回放 |
+| **流式输出** | SSE 协议，用户和 agent 间均为流式，可观测 agent 切换过程 |
+
+---
 
 ## 四种协作模式
 
 ### 1. Supervisor 模式（主管模式）
 - **适用场景**: 需要统一入口、跨领域协作的任务
-- **特点**: 中心化协调，顺序执行，有质量把控
-- **示例**: 内容创作 pipeline（调研→写作→审核）
+- **特点**: 中心化协调，有质量把控
 
 ### 2. Router 模式（路由模式）
 - **适用场景**: 不同渠道/用户群体需要不同风格响应
-- **特点**: 基于来源自动路由，并行处理，无状态
-- **示例**: 微信群用中文 agent，Telegram 群用英文 agent
+- **特点**: 基于来源自动路由，无状态
 
 ### 3. Pipeline 模式（流水线模式）
-- **适用场景**: 多步骤顺序处理的任务
+- **适用场景**: 多步骤顺序处理
 - **特点**: 输出即输入，链式传递
-- **示例**: 研究→草稿→审核→格式化
+- **示例**: 研究 → 写作 → 审核 → 格式化
 
 ### 4. Parallel 模式（并行模式）
 - **适用场景**: 任务可拆分为独立子任务
 - **特点**: 同时执行，结果聚合
 - **示例**: 多竞品分析、多角度代码审查
 
+---
+
 ## 目录结构
 
 ```
-/app/work/swarmAgent/
-├── README.md                    # 本说明文档
-├── deploy.sh                    # 一键部署脚本
+swarmAgent/
 ├── config/
-│   └── openclaw.json            # 主配置文件模板
+│   ├── swarm.json               # 主配置（平台无关）
+│   └── skills.json              # MCP Skills 注册表
 ├── src/
 │   ├── supervisor/              # 协调者 agent
-│   │   ├── SOUL.md
-│   │   ├── AGENTS.md
-│   │   ├── USER.md
-│   │   └── HEARTBEAT.md
-│   ├── researcher/              # 研究员 agent
-│   │   ├── SOUL.md
-│   │   ├── AGENTS.md
-│   │   ├── USER.md
-│   │   └── HEARTBEAT.md
-│   ├── writer/                  # 写作者 agent
-│   │   ├── SOUL.md
-│   │   ├── AGENTS.md
-│   │   ├── USER.md
-│   │   └── HEARTBEAT.md
-│   └── coder/                   # 程序员 agent
-│       ├── SOUL.md
-│       ├── AGENTS.md
-│       ├── USER.md
-│       └── HEARTBEAT.md
+│   │   ├── SOUL.md              # 角色定位
+│   │   ├── AGENTS.md            # 工作指南（含会话/流式规范）
+│   │   ├── USER.md              # 服务对象画像
+│   │   ├── HEARTBEAT.md         # 心跳检查配置
+│   │   ├── memory/              # 长期记忆
+│   │   └── skills/              # agent 专属 skills
+│   ├── researcher/
+│   ├── writer/
+│   └── coder/
+├── sessions/                    # 会话数据目录（运行时生成）
+│   └── {session_id}/
+│       ├── meta.json
+│       ├── context.md           # 外部注入上下文
+│       ├── history.jsonl
+│       └── signals/
 ├── examples/
-│   ├── pipeline-example.md      # Pipeline 协作示例
-│   ├── parallel-example.md      # Parallel 协作示例
-│   └── supervisor-example.md    # Supervisor 协作示例
-└── docs/
-    ├── deployment.md            # 部署指南
-    ├── troubleshooting.md       # 故障排查
-    ├── best-practices.md        # 最佳实践
-    └── communication-protocol.md # 通信协议模板
+│   ├── pipeline-example.md
+│   ├── parallel-example.md
+│   └── supervisor-example.md
+├── docs/
+│   ├── deployment.md            # 部署指南
+│   ├── sessions.md              # 会话体系
+│   ├── streaming.md             # 流式对接
+│   ├── skills.md                # MCP Skills 指南
+│   ├── communication-protocol.md
+│   ├── best-practices.md
+│   ├── quick-reference.md
+│   └── troubleshooting.md
+├── variants/                    # Agent 变体示例
+│   ├── analyst.md
+│   ├── reviewer.md
+│   ├── translator.md
+│   └── agent-creation-guide.md
+├── deploy.sh                    # 环境初始化脚本
+├── .env.example                 # 环境变量模板
+└── README.md
 ```
+
+---
 
 ## 快速开始
 
-### 方式 A: 一键部署（推荐）
+### 步骤 1：配置环境变量
 
 ```bash
-# 进入工作目录
-cd /app/work/swarmAgent
-
-# 运行部署脚本
-bash deploy.sh
-
-# 按提示配置 API Key
-# 编辑 ~/.openclaw/agents/main/agent/auth-profiles.json
-
-# 重启 Gateway
-openclaw gateway restart
+cp .env.example .env
+# 编辑 .env，填入模型 API Key 和其他配置
 ```
 
-### 方式 B: 手动部署
-
-#### 步骤 1: 创建 Agent 工作空间
+`.env.example` 内容：
 
 ```bash
-# 创建协调者 agent
-openclaw agents add supervisor \
-  --model modelstudio/qwen3.5-plus \
-  --workspace /app/work/swarmAgent/src/supervisor
+# 模型提供商（openai / anthropic / azure / ollama 等）
+MODEL_PROVIDER=openai
+OPENAI_API_KEY=your_key_here
 
-# 创建研究员 agent
-openclaw agents add researcher \
-  --model modelstudio/glm-4.7 \
-  --workspace /app/work/swarmAgent/src/researcher
+# 各 agent 使用的模型
+SUPERVISOR_MODEL=gpt-4o
+RESEARCHER_MODEL=gpt-4o-mini
+WRITER_MODEL=gpt-4o-mini
+CODER_MODEL=gpt-4o
 
-# 创建写作者 agent
-openclaw agents add writer \
-  --model modelstudio/qwen3.5-plus \
-  --workspace /app/work/swarmAgent/src/writer
+# Skills（可选）
+BRAVE_API_KEY=your_brave_key
+GITHUB_TOKEN=ghp_xxxx
 
-# 创建程序员 agent
-openclaw agents add coder \
-  --model modelstudio/qwen3-coder-plus \
-  --workspace /app/work/swarmAgent/src/coder
+# 工作空间根目录
+WORKSPACE_ROOT=/app/work
+TIMEZONE=Asia/Shanghai
 ```
 
-#### 步骤 2: 配置路由绑定
-
-编辑 `~/.openclaw/openclaw.json`，添加或更新以下配置：
-
-```json
-{
-  "agents": {
-    "list": [
-      {
-        "id": "supervisor",
-        "default": true,
-        "workspace": "/app/work/swarmAgent/src/supervisor",
-        "model": "modelstudio/qwen3.5-plus"
-      },
-      {
-        "id": "researcher",
-        "workspace": "/app/work/swarmAgent/src/researcher",
-        "model": "modelstudio/glm-4.7"
-      },
-      {
-        "id": "writer",
-        "workspace": "/app/work/swarmAgent/src/writer",
-        "model": "modelstudio/qwen3.5-plus"
-      },
-      {
-        "id": "coder",
-        "workspace": "/app/work/swarmAgent/src/coder",
-        "model": "modelstudio/qwen3-coder-plus"
-      }
-    ]
-  },
-  "bindings": [
-    {
-      "agentId": "supervisor",
-      "match": { "channel": "webchat" }
-    }
-  ],
-  "tools": {
-    "agentToAgent": {
-      "enabled": true,
-      "allow": ["supervisor", "researcher", "writer", "coder"]
-    }
-  }
-}
-```
-
-#### 步骤 3: 配置模型凭证
-
-编辑 `~/.openclaw/agents/main/agent/auth-profiles.json`:
-
-```json
-{
-  "profiles": [
-    {
-      "name": "default",
-      "provider": "modelstudio",
-      "apiKey": "YOUR_MODELSTUDIO_API_KEY"
-    }
-  ]
-}
-```
-
-#### 步骤 4: 重启网关并验证
+### 步骤 2：安装 MCP Skills 依赖
 
 ```bash
-openclaw gateway restart
-openclaw agents list --bindings
+# 验证 Node.js v20+
+node --version
+
+# 全局安装 npx（如未安装）
+npm install -g npx
 ```
 
-## 配置详解
+MCP skills 通过 `npx -y` 自动安装，无需提前 `npm install`。
 
-### 模型选择建议
+### 步骤 3：启动 Gateway（选择适合你的框架）
 
-| Agent 类型 | 推荐模型 | 理由 |
-|-----------|---------|------|
-| Supervisor | qwen3.5-plus | 平衡理解力与成本，适合协调任务 |
-| Researcher | glm-4.7 | 中文信息检索与整理能力强 |
-| Writer | qwen3.5-plus | 稳定输出，逻辑清晰 |
-| Coder | qwen3-coder-plus | 专业代码理解与生成 |
+本模板的 agent 配置（SOUL.md / AGENTS.md）与框架无关，你可以接入：
 
-### 沙箱与权限配置
+| 框架 | 接入方式 |
+|------|---------|
+| 自建 Node.js 网关 | 读取 `config/swarm.json`，调用模型 API |
+| LangGraph | 将每个 agent 映射为 Graph 节点 |
+| CrewAI | 将每个 agent 映射为 CrewAI Agent |
+| Claude Code | 以 CLAUDE.md 形式加载 SOUL.md 内容 |
 
-```json
-{
-  "agents": {
-    "list": [
-      {
-        "id": "writer",
-        "sandbox": { "mode": "all", "scope": "agent" },
-        "tools": {
-          "allow": ["read", "browser", "web_search"],
-          "deny": ["exec", "write"]
-        }
-      },
-      {
-        "id": "coder",
-        "tools": {
-          "allow": ["exec", "read", "write", "edit"],
-          "deny": ["browser"]
-        }
-      }
-    ]
-  }
-}
-```
-
-## 技能共享机制
-
-```
-~/.openclaw/skills/              # 全局共享技能
-├── web-search/                  # 所有 agent 可用
-├── file-tools/                  # 所有 agent 可用
-└── image-gen/                   # 所有 agent 可用
-
-/app/work/swarmAgent/src/writer/skills/  # 写作者专属技能
-├── seo-checker/
-└── article-template/
-
-/app/work/swarmAgent/src/coder/skills/   # 程序员专属技能
-├── code-review/
-└── test-runner/
-```
-
-## 监控与调试
-
-### 心跳检查
-
-为每个 agent 配置 `HEARTBEAT.md`，定期检查在线状态。
-
-### 日志级别
-
-开发阶段启用详细日志，观察 agent 间通信：
+### 步骤 4：验证运行
 
 ```bash
-openclaw gateway logs --level debug --follow
+# 发送测试请求
+curl -N -X POST http://localhost:3000/v1/agents/supervisor/chat \
+  -H "Content-Type: application/json" \
+  -H "Accept: text/event-stream" \
+  -d '{"session_id":"test-001","message":"你好","stream":true}'
 ```
 
-### 容错机制
+---
 
-在 Supervisor 的 AGENTS.md 中定义：
-- 当 specialist agent 无响应时的 fallback 策略
-- 超时重试机制
-- 用户通知规则
+## 模型选择建议
+
+| Agent 类型 | 推荐（OpenAI） | 推荐（国产） | 理由 |
+|-----------|--------------|------------|------|
+| Supervisor | gpt-4o | qwen-plus | 理解力强，善于协调 |
+| Researcher | gpt-4o-mini | glm-4-plus | 信息检索，成本敏感 |
+| Writer | gpt-4o-mini | qwen-plus | 文字生成，质量稳定 |
+| Coder | gpt-4o / o4-mini | qwen-coder-plus | 代码专项能力 |
+
+---
+
+## 快速了解新特性
+
+- [会话体系 (sessions.md)](docs/sessions.md) — session_id 追踪与上下文干预
+- [流式对接 (streaming.md)](docs/streaming.md) — SSE 协议接入指南
+- [MCP Skills (skills.md)](docs/skills.md) — 加载开源 skill 的完整指南
+- [通信协议 (communication-protocol.md)](docs/communication-protocol.md) — agent 间消息格式
+
+---
 
 ## 最佳实践
 
 1. **渐进式扩展**: 从单 agent 开始，遇到瓶颈再拆分
-2. **明确边界**: 每个 agent 只负责一个领域，避免职责重叠
-3. **结构化通信**: agent 间传递 JSON 格式数据，减少理解偏差
-4. **最小权限**: 只授予 agent 完成任务所需的最小工具权限
-5. **成本优化**: 简单任务由轻量模型处理，复杂任务用强力模型
-
-## 常见问题
-
-**Q: agent 数量越多越好吗？**
-A: 否。个人使用 3-5 个足够，过多会增加通信开销和管理成本。
-
-**Q: 如何减少 agent 间通信的 token 消耗？**
-A: 
-- Supervisor 先评估任务复杂度，简单任务自己处理
-- 使用结构化数据传递，减少冗余上下文
-- 为子 agent 分配轻量模型
-
-**Q: agent 间出现理解偏差怎么办？**
-A: 
-- 使用标准化指令模板
-- 在关键节点添加验证步骤
-- 传递结构化 JSON 而非自由文本
-
-## 下一步
-
-1. 阅读 `examples/` 目录下的协作示例
-2. 参考 `docs/deployment.md` 进行部署
-3. 根据实际需求调整 agent 配置
+2. **明确边界**: 每个 agent 只负责一个领域
+3. **结构化通信**: agent 间传递 JSON，减少理解偏差
+4. **最小权限**: 每个 agent 只开放完成任务所需的 skill
+5. **会话隔离**: 不同用户/任务使用独立 session_id
+6. **流式反馈**: 长任务要流式推送进度，避免用户等待
 
 ---
 
-*基于 OpenClaw 2026.2+ 多 Agent 架构设计*
-*最后更新：2026-04-02*
+## 常见问题
+
+**Q: 这个模板依赖什么框架？**
+A: 不依赖特定框架。agent 的行为定义在 Markdown 文件中，可接入任何支持多 agent 协作的框架。
+
+**Q: 如何使用国产模型？**
+A: 修改 `.env` 中的 `MODEL_PROVIDER` 和对应的 API Key，大多数国产模型（Qwen、GLM 等）兼容 OpenAI API 格式。
+
+**Q: MCP skill 需要额外安装吗？**
+A: 不需要。配置中使用 `npx -y` 会在首次调用时自动安装。
+
+**Q: 会话数据存在哪里？**
+A: 默认存在 `./sessions/` 目录，可通过 `config/swarm.json` 切换到 Redis 或 SQLite。
+
+---
+
+*平台无关，开箱即用，随时可接入你的 AI 基础设施*

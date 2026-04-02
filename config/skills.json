@@ -1,0 +1,90 @@
+{
+  "$schema": "https://swarm-agent.dev/schema/skills/v2.json",
+  "version": "2.0",
+
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "${WORKSPACE_ROOT:-.}"],
+      "description": "文件系统读写 — 所有 agent 可用",
+      "scope": "global"
+    },
+
+    "fetch": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-fetch"],
+      "description": "URL 内容抓取（网页、API、RSS）",
+      "scope": "global"
+    },
+
+    "memory": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-memory"],
+      "description": "KV 持久化记忆，跨会话保存实体和关系",
+      "scope": "global"
+    },
+
+    "brave-search": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
+      "env": {
+        "BRAVE_API_KEY": "${BRAVE_API_KEY}"
+      },
+      "description": "Brave 搜索引擎 — 需要 BRAVE_API_KEY",
+      "scope": "global",
+      "optional": true
+    },
+
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+      },
+      "description": "GitHub API — 仓库/Issues/PR 操作",
+      "scope": ["supervisor", "coder"],
+      "optional": true
+    },
+
+    "sqlite": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-sqlite", "${DB_PATH:-./data/swarm.db}"],
+      "description": "SQLite 数据库 — 结构化数据存储",
+      "scope": ["supervisor", "coder"],
+      "optional": true
+    },
+
+    "sequential-thinking": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"],
+      "description": "动态思维链工具 — 复杂推理任务",
+      "scope": ["supervisor"],
+      "optional": true
+    },
+
+    "puppeteer": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-puppeteer"],
+      "description": "Chromium 浏览器自动化 — 需要 Chrome 环境",
+      "scope": ["researcher"],
+      "optional": true
+    },
+
+    "time": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-time"],
+      "env": {
+        "LOCAL_TIMEZONE": "${TIMEZONE:-Asia/Shanghai}"
+      },
+      "description": "时间/时区工具",
+      "scope": "global"
+    }
+  },
+
+  "_notes": {
+    "install": "npx -y 会自动安装 MCP server，无需手动 npm install",
+    "sources": "所有 server 来自 https://github.com/modelcontextprotocol/servers",
+    "custom": "自定义 skill 可用 npx、python、HTTP 三种方式挂载，参见 docs/skills.md",
+    "scope": "'global' 表示所有 agent 可用，数组表示仅指定 agent 可用"
+  }
+}

@@ -5,78 +5,30 @@
 ```
 问题出现
    ↓
-1. 检查 Gateway 状态 → openclaw gateway status
+1. 检查配置语法   → node -e "JSON.parse(require('fs').readFileSync('config/swarm.json','utf8'))"
    ↓
-2. 查看日志 → openclaw gateway logs --follow
+2. 检查环境变量   → cat .env | grep -v "^#"
    ↓
-3. 验证配置 → openclaw config validate
+3. 测试 skill    → npx -y @modelcontextprotocol/server-fetch --help
    ↓
-4. 检查 Agent → openclaw agents list
+4. 检查 sessions → ls sessions/
    ↓
-5. 测试连接 → openclaw channels status --probe
-```
-
-## 常见问题与解决方案
-
-### 1. Gateway 启动失败
-
-#### 症状
-```bash
-$ openclaw gateway start
-Error: Port 18789 is already in use
-```
-
-#### 原因
-- 端口被占用
-- 配置文件语法错误
-- 凭证配置缺失
-
-#### 解决方案
-
-**检查端口占用**:
-```bash
-# 查看占用端口的进程
-lsof -i :18789
-# 或
-netstat -tlnp | grep 18789
-
-# 杀死占用进程
-kill -9 <PID>
-```
-
-**验证配置**:
-```bash
-openclaw config validate
-# 或
-openclaw doctor --fix
-```
-
-**检查凭证**:
-```bash
-# 查看 auth-profiles.json
-cat ~/.openclaw/agents/main/agent/auth-profiles.json
+5. 查看日志      → 查看框架的输出日志
 ```
 
 ---
 
-### 2. Agent 无法通信
+## 常见问题与解决方案
 
-#### 症状
-- sessions_send 失败
-- Agent 间消息无法传递
-- 错误提示 "agent not found" 或 "not allowed"
+### 1. Agent 无法相互通信
 
-#### 原因
-- agentToAgent 未启用
-- allow 列表配置错误
-- Agent ID 不匹配
+**症状**: call_agent 无响应，或报 "agent not found"
 
-#### 解决方案
-
-**检查配置**:
+**检查**:
 ```json
+// config/swarm.json
 {
-  "tools": {
+  "communication": {
     "agentToAgent": {
       "enabled": true,
       "allow": ["supervisor", "researcher", "writer", "coder"]
@@ -85,393 +37,213 @@ cat ~/.openclaw/agents/main/agent/auth-profiles.json
 }
 ```
 
-**验证 Agent 存在**:
+**验证**: 确认 agent id 拼写与 `agents.list` 中完全一致。
+
+---
+
+### 2. MCP Skill 启动失败
+
+**症状**: `skill not found` 或 `npx: command not found`
+
+**原因**:
+- Node.js 版本过低（需 v20+）
+- 网络问题导致 npx 下载失败
+- API Key 未配置
+
+**解决**:
 ```bash
-openclaw agents list
+# 验证 Node.js 版本
+node --version   # 需要 v20+
+
+# 手动测试 skill
+npx -y @modelcontextprotocol/server-filesystem . --help
+
+# 检查需要 API Key 的 skill
+echo $BRAVE_API_KEY   # 不能为空
 ```
 
-**检查会话**:
+**预缓存**（网络不稳定时）:
 ```bash
-openclaw sessions list
+PREFETCH_SKILLS=true bash deploy.sh
 ```
 
 ---
 
-### 3. 路由绑定不生效
+### 3. 流式响应中断
 
-#### 症状
-- 消息发送到错误的 Agent
-- bindings 配置后无效果
-- 总是路由到默认 Agent
+**症状**: SSE 连接断开，只收到部分 token
 
-#### 原因
-- bindings 顺序错误
-- match 条件配置错误
-- 频道未正确登录
+**检查**:
+- 确认请求头包含 `Accept: text/event-stream`
+- 确认 `config/swarm.json` 中 `stream.enabled: true`
+- 检查反向代理（nginx/caddy）是否禁用了 buffering
 
-#### 解决方案
-
-**检查 bindings 顺序**（优先级从高到低）:
-```json
-{
-  "bindings": [
-    // 1. peer 精确匹配（最高优先级）
-    {
-      "agentId": "researcher",
-      "match": {
-        "channel": "telegram",
-        "peer": { "kind": "group", "id": "-1001234567890" }
-      }
-    },
-    // 2. channel 匹配
-    {
-      "agentId": "supervisor",
-      "match": { "channel": "webchat" }
-    },
-    // 3. 默认（最低优先级）
-    {
-      "agentId": "supervisor",
-      "match": {}
-    }
-  ]
-}
-```
-
-**验证路由**:
-```bash
-openclaw agents list --bindings
-```
-
----
-
-### 4. 沙箱命令执行失败
-
-#### 症状
-```bash
-Error: Command execution blocked by sandbox
-```
-
-#### 原因
-- 沙箱模式配置过严
-- Docker 未运行
-- 命令不在允许列表
-
-#### 解决方案
-
-**检查沙箱配置**:
-```json
-{
-  "sandbox": {
-    "mode": "all",  // 或 "exec" 或 "off"
-    "scope": "agent"
-  }
-}
-```
-
-**验证 Docker**:
-```bash
-docker ps
-# 如果未运行
-sudo systemctl start docker
-```
-
-**临时关闭沙箱（开发环境）**:
-```json
-{
-  "sandbox": {
-    "mode": "off"
-  }
+**Nginx 配置**（必须加）:
+```nginx
+location /v1/stream {
+    proxy_pass http://localhost:3000;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_set_header Connection '';
+    proxy_http_version 1.1;
+    chunked_transfer_encoding on;
 }
 ```
 
 ---
 
-### 5. 内存搜索不可用
+### 4. 会话上下文未生效
 
-#### 症状
-```
-Memory search is enabled, but no embedding provider is ready.
-```
+**症状**: 写入 `sessions/{id}/context.md` 后 agent 未使用新内容
 
-#### 原因
-- 缺少 embedding provider API key
-- 记忆后端配置错误
+**原因**:
+- `contextInjection.enabled` 未开启
+- `watchInterval` 设置太长（默认 1000ms）
+- Agent 已完成当前轮次，新内容在下一轮才生效
 
-#### 解决方案
-
-**方案 1: 配置 embedding provider**
+**检查**:
 ```json
+// config/swarm.json
 {
-  "auth": {
-    "profiles": {
-      "openai:default": {
-        "provider": "openai",
-        "apiKey": "sk-xxx"
-      }
-    }
-  },
-  "memory": {
-    "backend": "qmd",
-    "qmd": {
-      "embeddingProvider": "openai"
+  "sessions": {
+    "contextInjection": {
+      "enabled": true,
+      "watchInterval": 1000
     }
   }
 }
 ```
 
-**方案 2: 禁用内存搜索**
+**验证文件写入**:
+```bash
+# 确认文件已保存
+cat sessions/{id}/context.md
+
+# 检查文件权限
+ls -la sessions/{id}/
+```
+
+---
+
+### 5. Agent 响应质量下降
+
+**症状**: Agent 输出变得混乱、忘记角色、输出格式错乱
+
+**原因**:
+- 上下文过长（超过 50k tokens）
+- SOUL.md / AGENTS.md 内容被截断
+- 注入的 context.md 内容格式混乱
+
+**解决**:
 ```json
+// 开启 compaction
 {
   "agents": {
     "defaults": {
-      "memorySearch": {
-        "enabled": false
+      "compaction": {
+        "mode": "safeguard",
+        "threshold": 50000
       }
     }
   }
 }
 ```
 
----
-
-### 6. Agent 响应缓慢
-
-#### 症状
-- 响应时间超过 30 秒
-- token 消耗异常高
-- 频繁超时
-
-#### 原因
-- 上下文过大
-- 模型选择不当
-- 网络延迟
-
-#### 解决方案
-
-**启用 compaction**:
-```json
-{
-  "agents": {
-    "list": [
-      {
-        "id": "supervisor",
-        "compaction": {
-          "mode": "auto",
-          "threshold": 50000
-        }
-      }
-    ]
-  }
-}
-```
-
-**优化模型选择**:
-```json
-{
-  "agents": {
-    "list": [
-      {
-        "id": "researcher",
-        "model": "modelstudio/glm-4.7"  // 轻量模型用于简单任务
-      }
-    ]
-  }
-}
-```
-
-**清理会话历史**:
-```bash
-# 列出会话
-openclaw sessions list
-
-# 删除过期会话（谨慎操作）
-rm ~/.openclaw/agents/<agentId>/sessions/<old-session>.jsonl
-```
+**检查 context.md 格式**:
+- 确保注入内容有清晰的 `##` 标题分隔
+- 避免注入过长的无结构文本
 
 ---
 
-### 7. 技能无法使用
+### 6. 会话历史过大导致性能下降
 
-#### 症状
-```
-Skill not found: web-search
-```
+**症状**: agent 启动慢，内存占用高
 
-#### 原因
-- 技能未安装
-- 技能路径配置错误
-- 技能被禁用
-
-#### 解决方案
-
-**检查技能状态**:
+**解决**:
 ```bash
-openclaw skills list
+# 归档超过 7 天的会话
+find sessions/ -maxdepth 1 -type d -mtime +7 -exec mv {} sessions/archive/ \;
+
+# 或清空历史（谨慎）
+rm -rf sessions/*/history.jsonl
 ```
 
-**安装技能**:
-```bash
-# 从 ClawHub 安装
-openclaw skills install <skill-name>
-
-# 或手动复制
-cp -r /path/to/skill ~/.openclaw/skills/
-```
-
-**启用技能**:
-```json
-{
-  "skills": {
-    "entries": {
-      "web-search": {
-        "enabled": true
-      }
-    }
-  }
-}
-```
+**预防**: 确认 `sessions.retention` 配置生效，框架应自动清理过期会话。
 
 ---
 
-### 8. 频道连接失败
+### 7. 模型 API 调用失败
 
-#### 症状
-- 无法接收消息
-- 无法发送消息
-- 认证失败
+**症状**: 400/401/429 错误
 
-#### 原因
-- 凭证过期
-- 网络问题
-- 频道配置错误
+| 错误码 | 原因 | 解决 |
+|--------|------|------|
+| 401 | API Key 无效或过期 | 检查 `.env` 中的 Key |
+| 429 | 速率限制 | 降低并发，或切换模型 |
+| 400 | 请求格式错误 | 检查 model id 是否正确 |
+| 503 | 服务不可用 | 稍后重试，或切换到备用模型 |
 
-#### 解决方案
-
-**重新登录频道**:
+**检查 API Key**:
 ```bash
-# Telegram
-openclaw channels login --channel telegram
-
-# WhatsApp
-openclaw channels login --channel whatsapp
-
-# Discord
-openclaw channels login --channel discord
-```
-
-**检查频道状态**:
-```bash
-openclaw channels status --probe
-```
-
-**查看频道日志**:
-```bash
-openclaw gateway logs --grep "channel"
+# 测试 OpenAI
+curl https://api.openai.com/v1/models \
+  -H "Authorization: Bearer $OPENAI_API_KEY" | jq '.data[0].id'
 ```
 
 ---
 
 ## 调试技巧
 
-### 启用详细日志
+### 本地验证配置
 
 ```bash
-# 设置日志级别
-export OPENCLAW_LOG_LEVEL=debug
+# 验证 JSON 语法
+node -e "JSON.parse(require('fs').readFileSync('config/swarm.json','utf8'))" \
+  && echo "OK" || echo "语法错误"
 
-# 或直接查看
-openclaw gateway logs --level debug --follow
+node -e "JSON.parse(require('fs').readFileSync('config/skills.json','utf8'))" \
+  && echo "OK" || echo "语法错误"
 ```
 
-### 测试 Agent 响应
+### 会话状态检查
 
 ```bash
-# 发送测试消息
-openclaw sessions send --agent supervisor --message "测试"
+# 查看所有活跃会话
+ls -lt sessions/ | head -10
 
-# 查看会话历史
-openclaw sessions history <session-key>
+# 查看某个会话的元数据
+cat sessions/{id}/meta.json
+
+# 查看消息历史（最后 5 条）
+tail -5 sessions/{id}/history.jsonl | jq .
 ```
 
-### 性能分析
+### 手动测试流式响应
 
 ```bash
-# 查看资源使用
-top -p $(pgrep -f openclaw)
-
-# 查看内存使用
-ps aux | grep openclaw
-```
-
----
-
-## 紧急恢复
-
-### Gateway 卡死
-
-```bash
-# 强制停止
-openclaw gateway stop --force
-
-# 清理锁文件
-rm ~/.openclaw/agents/*/sessions/*.lock
-
-# 重启
-openclaw gateway start
-```
-
-### 配置损坏
-
-```bash
-# 备份当前配置
-cp ~/.openclaw/openclaw.json ~/.openclaw/openclaw.json.bak
-
-# 使用默认配置
-openclaw configure
-
-# 或从模板恢复
-cp /app/work/swarmAgent/config/openclaw.json ~/.openclaw/openclaw.json
-```
-
-### 会话数据丢失
-
-```bash
-# 从备份恢复
-cp ~/.openclaw/agents/main/sessions/sessions.json.bak \
-   ~/.openclaw/agents/main/sessions/sessions.json
-
-# 或重建会话索引
-openclaw sessions rebuild
+curl -N -X POST http://localhost:3000/v1/agents/supervisor/chat \
+  -H "Content-Type: application/json" \
+  -H "Accept: text/event-stream" \
+  -d '{"session_id":"debug-001","message":"hi","stream":true}' \
+  | head -20
 ```
 
 ---
 
-## 获取帮助
+## 收集诊断信息
 
-### 官方资源
-- 文档：https://docs.openclaw.ai
-- GitHub: https://github.com/openclaw/openclaw
-- Discord: https://discord.com/invite/clawd
-
-### 本地帮助
-```bash
-openclaw help
-openclaw <command> --help
-```
-
-### 收集诊断信息
+提交 issue 时，请附上：
 
 ```bash
-# 生成诊断报告
-openclaw doctor > diagnosis.txt
-
-# 收集日志
-openclaw gateway logs --since 1h > logs.txt
-
 # 系统信息
-uname -a > system.txt
-node --version >> system.txt
-openclaw --version >> system.txt
+node --version
+cat config/swarm.json | jq '{version,agents:.agents.list|map(.id)}'
+
+# 会话信息（脱敏）
+ls sessions/
+cat sessions/{id}/meta.json
+
+# 错误日志（来自你的 Agent 框架）
 ```
 
 ---

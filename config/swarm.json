@@ -1,0 +1,187 @@
+{
+  "$schema": "https://swarm-agent.dev/schema/v2.json",
+  "version": "2.0",
+
+  "agents": {
+    "defaults": {
+      "stream": true,
+      "compaction": {
+        "mode": "safeguard",
+        "threshold": 50000
+      },
+      "session": {
+        "enabled": true,
+        "propagate": true
+      },
+      "subagents": {
+        "maxConcurrent": 4,
+        "timeoutSeconds": 300
+      }
+    },
+    "list": [
+      {
+        "id": "supervisor",
+        "name": "蜂群协调者",
+        "default": true,
+        "workspace": "./src/supervisor",
+        "model": {
+          "provider": "${MODEL_PROVIDER}",
+          "id": "${SUPERVISOR_MODEL:-qwen-plus}",
+          "stream": true
+        },
+        "identity": {
+          "name": "协调者",
+          "emoji": "🎯"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit", "exec",
+            "call_agent", "spawn_agent", "list_agents",
+            "web_search", "web_fetch", "browser",
+            "session_read", "session_write", "session_inject"
+          ],
+          "deny": []
+        }
+      },
+      {
+        "id": "researcher",
+        "name": "信息研究员",
+        "workspace": "./src/researcher",
+        "model": {
+          "provider": "${MODEL_PROVIDER}",
+          "id": "${RESEARCHER_MODEL:-glm-4-plus}",
+          "stream": true
+        },
+        "identity": {
+          "name": "研究员",
+          "emoji": "🔍"
+        },
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "allow": [
+            "read", "write",
+            "web_search", "web_fetch", "browser",
+            "call_agent", "session_read"
+          ],
+          "deny": ["exec", "edit", "session_write"]
+        }
+      },
+      {
+        "id": "writer",
+        "name": "内容创作者",
+        "workspace": "./src/writer",
+        "model": {
+          "provider": "${MODEL_PROVIDER}",
+          "id": "${WRITER_MODEL:-qwen-plus}",
+          "stream": true
+        },
+        "identity": {
+          "name": "创作者",
+          "emoji": "✍️"
+        },
+        "sandbox": {
+          "mode": "all",
+          "scope": "agent"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit",
+            "web_search", "web_fetch",
+            "call_agent", "session_read"
+          ],
+          "deny": ["exec", "browser", "session_write"]
+        }
+      },
+      {
+        "id": "coder",
+        "name": "代码工程师",
+        "workspace": "./src/coder",
+        "model": {
+          "provider": "${MODEL_PROVIDER}",
+          "id": "${CODER_MODEL:-qwen-coder-plus}",
+          "stream": true
+        },
+        "identity": {
+          "name": "工程师",
+          "emoji": "⚡"
+        },
+        "tools": {
+          "allow": [
+            "read", "write", "edit", "apply_patch", "exec",
+            "call_agent", "session_read"
+          ],
+          "deny": ["browser", "session_write"]
+        }
+      }
+    ]
+  },
+
+  "skills": {
+    "registry": "mcp",
+    "configFile": "./config/skills.json",
+    "global": [
+      {
+        "name": "filesystem",
+        "source": "npm:@modelcontextprotocol/server-filesystem",
+        "args": ["${WORKSPACE_ROOT:-.}"],
+        "description": "文件系统读写访问"
+      },
+      {
+        "name": "web-search",
+        "source": "npm:@modelcontextprotocol/server-brave-search",
+        "env": { "BRAVE_API_KEY": "${BRAVE_API_KEY}" },
+        "description": "Brave 网络搜索"
+      },
+      {
+        "name": "web-fetch",
+        "source": "npm:@modelcontextprotocol/server-fetch",
+        "description": "URL 内容抓取"
+      },
+      {
+        "name": "memory",
+        "source": "npm:@modelcontextprotocol/server-memory",
+        "description": "跨会话持久化记忆"
+      }
+    ]
+  },
+
+  "sessions": {
+    "backend": "file",
+    "path": "./sessions",
+    "retention": "7d",
+    "contextInjection": {
+      "enabled": true,
+      "watchInterval": 1000
+    }
+  },
+
+  "stream": {
+    "enabled": true,
+    "protocol": "sse",
+    "endpoint": "/v1/stream",
+    "events": {
+      "token": true,
+      "agentSwitch": true,
+      "toolCall": true,
+      "done": true
+    }
+  },
+
+  "communication": {
+    "agentToAgent": {
+      "enabled": true,
+      "protocol": "internal",
+      "stream": true,
+      "allow": ["supervisor", "researcher", "writer", "coder"]
+    },
+    "bindings": [
+      {
+        "agentId": "supervisor",
+        "match": { "channel": "default" }
+      }
+    ]
+  }
+}

@@ -22,16 +22,16 @@
 
 ### 开发工具
 
-- OpenClaw 2026.2+
 - Git
+- 支持 MCP 的 Agent 框架
 
 ## 编码偏好
 
 ### 语言优先级
 
-1. Python - 脚本和自动化
-2. JavaScript/TypeScript - 工具开发
-3. Shell - 系统脚本
+1. Python — 脚本和自动化
+2. JavaScript/TypeScript — 工具开发
+3. Shell — 系统脚本
 
 ### 代码风格
 
@@ -42,13 +42,14 @@
 
 ### 安全要求
 
-- 不硬编码敏感信息
+- 不硬编码敏感信息，使用环境变量
 - 输入验证必须
-- 使用 trash 而非 rm
+- 使用 `trash` 而非 `rm`
 
 ## 项目类型
 
 - AI Agent 系统
+- MCP skill 开发
 - 自动化工具
 - 开发工作流优化
 

@@ -14,16 +14,15 @@
 - 不同领域的专业化分工
 - 提高任务处理效率和质量
 
-## 技能安装偏好
+## Skills 安装偏好
 
-- **优先级**: ClawHub > 自行创建
-- 安装技能时先从 ClawHub 搜索，找不到再考虑自建
+- **优先级**: MCP 开源 skill > 自行开发
+- 安装 skill 时先搜索 [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers)，找不到再考虑自建
 
 ## 工作环境
 
 - **工作目录**: /app/work
-- **OpenClaw 版本**: 2026.2+
-- **主要模型**: modelstudio 系列 (GLM、Qwen 等)
+- **主要模型**: 国产 (GLM、Qwen) 或 OpenAI 兼容接口
 
 ## 沟通风格
 
