@@ -44,6 +44,8 @@ class Agent:
         return "\n\n---\n\n".join(parts)
 
     async def run(self, user_message: str, history: list[dict] | None = None) -> str:
+        from app.session.signal_handler import SignalHandler
+
         system_prompt = self.build_system_prompt()
         messages: list[dict] = [{"role": "system", "content": system_prompt}]
         if history:
@@ -52,8 +54,15 @@ class Agent:
 
         full_text = ""
         max_iterations = 10  # guard against infinite tool loops
+        signal_handler = SignalHandler(self.session_id)
 
         for _ in range(max_iterations):
+            # Process signals before each iteration
+            injected = await signal_handler.process_signals()
+            if injected:
+                for msg in injected:
+                    messages.append({"role": "user", "content": f"[注入消息] {msg}"})
+                    await self.emitter.emit_token(f"\n[收到注入消息: {msg[:50]}...]\n", self.agent_id)
             iteration_text = ""
             pending_tool_calls: list[dict] = []
             finish_type = "done"

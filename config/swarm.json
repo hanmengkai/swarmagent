@@ -35,10 +35,9 @@
         },
         "tools": {
           "allow": [
-            "read", "write", "edit", "exec",
-            "call_agent", "spawn_agent", "list_agents",
-            "web_search", "web_fetch", "browser",
-            "session_read", "session_write", "session_inject"
+            "call_agent", "spawn_agent",
+            "session_read",
+            "mcp_read_file", "mcp_fetch", "mcp_search"
           ],
           "deny": []
         }
@@ -62,11 +61,10 @@
         },
         "tools": {
           "allow": [
-            "read", "write",
-            "web_search", "web_fetch", "browser",
+            "mcp_read_file", "mcp_fetch", "mcp_search",
             "call_agent", "session_read"
           ],
-          "deny": ["exec", "edit", "session_write"]
+          "deny": []
         }
       },
       {
@@ -88,11 +86,10 @@
         },
         "tools": {
           "allow": [
-            "read", "write", "edit",
-            "web_search", "web_fetch",
+            "mcp_read_file", "mcp_fetch",
             "call_agent", "session_read"
           ],
-          "deny": ["exec", "browser", "session_write"]
+          "deny": []
         }
       },
       {
@@ -110,10 +107,10 @@
         },
         "tools": {
           "allow": [
-            "read", "write", "edit", "apply_patch", "exec",
+            "mcp_read_file",
             "call_agent", "session_read"
           ],
-          "deny": ["browser", "session_write"]
+          "deny": []
         }
       },
       {
@@ -135,11 +132,10 @@
         },
         "tools": {
           "allow": [
-            "read", "write", "edit",
-            "fetch",
+            "mcp_read_file", "mcp_fetch",
             "call_agent", "session_read"
           ],
-          "deny": ["exec", "browser", "web_search", "session_write"]
+          "deny": []
         }
       }
     ]

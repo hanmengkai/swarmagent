@@ -35,4 +35,6 @@ def get_handler(name: str) -> Callable | None:
 # Import tools to trigger their registration
 def load_all_tools() -> None:
     from app.tools import call_agent  # noqa: F401
+    from app.tools import spawn_agent  # noqa: F401
     from app.tools import session_read  # noqa: F401
+    from app.tools import mcp_tools  # noqa: F401

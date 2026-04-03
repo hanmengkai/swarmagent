@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## v2.1.0 - 2026-04-03
+
+**核心功能实现：Agent 通信 + MCP 集成 + 会话控制**
+
+### 新增
+
+- **Agent 通信工具**
+  - `call_agent` - 同步委派任务给专家 agent
+  - `spawn_agent` - 异步并行执行多个子任务
+  - 完整的流式事件支持（agent_switch/tool_call/tool_result）
+
+- **MCP Skills 集成**（`app/core/mcp_loader.py`）
+  - 动态加载 MCP 服务器作为工具
+  - 支持 npx/python/HTTP 三种挂载方式
+  - 内置 3 个 MCP 工具：mcp_read_file、mcp_fetch、mcp_search
+  - 基于 scope 的权限控制（global/agent-specific）
+
+- **会话控制系统**（`app/session/`）
+  - `signal_handler.py` - 暂停/恢复/消息注入
+  - `context_injector.py` - 动态上下文监听
+  - 新增 API 端点：
+    - `POST /v1/sessions/{id}/pause` - 暂停会话
+    - `POST /v1/sessions/{id}/resume` - 恢复会话
+    - `POST /v1/sessions/{id}/inject` - 注入消息
+    - `PUT /v1/sessions/{id}/context` - 更新上下文
+
+- **文档**
+  - `QUICKSTART.md` - 快速启动指南
+  - 更新所有 agent 的 tools 配置为 MCP 工具
+
+### 优化
+
+- **Agent 执行流程**：每次迭代前检查信号（pause/inject）
+- **工具注册**：统一加载 call_agent/spawn_agent/mcp_tools
+- **配置简化**：移除未实现的工具，只保留实际可用的
+
+### 修复
+
+- 补全 `app/tools/spawn_agent.py` 实现
+- 修复 `app/core/tool_registry.py` 工具加载顺序
+
+---
+
 ## v2.0.0 - 2026-04-02
 
 **重构版本：平台无关化 + MCP Skills + 会话体系 + 流式对接**
