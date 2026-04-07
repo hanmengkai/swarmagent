@@ -27,10 +27,14 @@ Agent 间通过结构化消息传递任务。所有消息携带 `session_id`，�
       "重点关注流式支持和 MCP 集成情况",
       "输出结构化报告，标注来源"
     ],
-    "output_format": "markdown"
+    "output_format": "json_schema",
+    "blackboard_key": "research_result"
   }
 }
 ```
+
+`blackboard_key` 字段告知子 Agent 将成果写入黑板的哪个 artifact key。
+Parallel 模式下，不同子任务使用不同的 key，如 `research_result_topic_a`。
 
 ### Specialist → Supervisor 进度汇报
 

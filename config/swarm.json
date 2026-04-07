@@ -1,5 +1,5 @@
 {
-  "$schema": "https://swarm-agent.dev/schema/v2.json",
+  "$schema": "./swarm.schema.json",
   "version": "2.0",
 
   "agents": {
@@ -36,8 +36,9 @@
         "tools": {
           "allow": [
             "call_agent", "spawn_agent",
-            "session_read",
-            "mcp_read_file", "mcp_fetch", "mcp_search"
+            "session_read", "session_write",
+            "mcp_read_file", "mcp_write_file", "mcp_create_directory",
+            "mcp_fetch", "mcp_search", "mcp_memory"
           ],
           "deny": []
         }
@@ -61,7 +62,8 @@
         },
         "tools": {
           "allow": [
-            "mcp_read_file", "mcp_fetch", "mcp_search",
+            "mcp_read_file", "mcp_write_file", "mcp_create_directory",
+            "mcp_fetch", "mcp_search", "mcp_memory",
             "call_agent", "session_read"
           ],
           "deny": []
@@ -86,7 +88,8 @@
         },
         "tools": {
           "allow": [
-            "mcp_read_file", "mcp_fetch",
+            "mcp_read_file", "mcp_write_file",
+            "mcp_fetch", "mcp_memory",
             "call_agent", "session_read"
           ],
           "deny": []
@@ -107,7 +110,8 @@
         },
         "tools": {
           "allow": [
-            "mcp_read_file",
+            "mcp_read_file", "mcp_write_file", "mcp_create_directory",
+            "mcp_exec", "mcp_memory",
             "call_agent", "session_read"
           ],
           "deny": []
@@ -132,7 +136,8 @@
         },
         "tools": {
           "allow": [
-            "mcp_read_file", "mcp_fetch",
+            "mcp_read_file", "mcp_write_file",
+            "mcp_fetch", "mcp_memory",
             "call_agent", "session_read"
           ],
           "deny": []
@@ -203,6 +208,100 @@
       {
         "agentId": "supervisor",
         "match": { "channel": "default" }
+      }
+    ]
+  },
+
+  "memory": {
+    "working": {
+      "backend": "session",
+      "path": "sessions/{session_id}/working_memory.json",
+      "ttl": "session_end",
+      "description": "当前任务上下文，任务结束后清除"
+    },
+    "longTerm": {
+      "backend": "mcp_memory",
+      "skill": "memory",
+      "retention": "30d",
+      "description": "跨 session 持久化知识，通过 MCP memory skill 读写",
+      "saveOn": ["user_preference_detected", "project_pattern_identified", "recurring_topic"],
+      "entities": ["user_preferences", "project_context", "domain_knowledge"]
+    }
+  },
+
+  "blackboard": {
+    "enabled": true,
+    "path": "sessions/{session_id}/blackboard.json",
+    "description": "所有 Agent 共享的工作区，生产者写入成果，消费者订阅读取",
+    "artifacts": {
+      "research_result": {
+        "producer": "researcher",
+        "consumers": ["writer", "blogger", "coder", "supervisor"]
+      },
+      "content_draft": {
+        "producer": "writer",
+        "consumers": ["blogger", "supervisor"]
+      },
+      "code_draft": {
+        "producer": "coder",
+        "consumers": ["supervisor"]
+      },
+      "blog_draft": {
+        "producer": "blogger",
+        "consumers": ["supervisor"]
+      }
+    },
+    "subscriptions": {
+      "writer":   ["research_result"],
+      "blogger":  ["research_result", "content_draft"],
+      "coder":    ["research_result"],
+      "supervisor": ["research_result", "content_draft", "code_draft", "blog_draft"]
+    }
+  },
+
+  "retryPolicy": {
+    "maxAttempts": 3,
+    "backoff": "exponential",
+    "baseDelaySeconds": 5,
+    "maxDelaySeconds": 60,
+    "retryOn": ["TIMEOUT", "SEARCH_FAILED", "TOOL_ERROR", "RATE_LIMITED"],
+    "checkpoint": {
+      "enabled": true,
+      "path": "sessions/{session_id}/checkpoints/",
+      "description": "每个 agent 完成关键步骤后写入检查点，失败时从最近检查点恢复"
+    },
+    "fallback": {
+      "onMaxAttemptsExceeded": "return_partial_with_notice",
+      "partialResultKey": "partial_result"
+    }
+  },
+
+  "approvalGates": {
+    "enabled": true,
+    "signalPath": "sessions/{session_id}/signals/",
+    "defaultTimeout": "10min",
+    "onTimeout": "auto_approve",
+    "gates": [
+      {
+        "id": "research_direction",
+        "trigger": "researcher_complete",
+        "description": "研究方向与范围确认，用户可要求调整再继续",
+        "required": false,
+        "autoApproveIf": "simple_query"
+      },
+      {
+        "id": "high_risk_code",
+        "trigger": "coder_risk_high",
+        "description": "高风险代码操作（删除/覆盖/系统配置修改）必须人工批准",
+        "required": true,
+        "onDeny": "abort_and_report"
+      },
+      {
+        "id": "publish_content",
+        "trigger": "blogger_ready_to_publish",
+        "description": "内容发布前确认，可选",
+        "required": false,
+        "autoApproveIf": "user_set_auto_publish"
       }
     ]
   }

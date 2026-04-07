@@ -1,0 +1,330 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SwarmAgent Configuration",
+  "description": "SwarmAgent 蜂群 Agent 协作框架配置文件",
+  "type": "object",
+  "required": ["version", "agents"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": {
+      "type": "string",
+      "description": "配置版本号",
+      "examples": ["2.0"]
+    },
+
+    "agents": {
+      "type": "object",
+      "description": "Agent 配置",
+      "required": ["list"],
+      "properties": {
+        "defaults": {
+          "type": "object",
+          "description": "所有 Agent 的默认配置，可被单个 Agent 覆盖",
+          "properties": {
+            "stream": { "type": "boolean", "description": "是否启用流式输出" },
+            "compaction": {
+              "type": "object",
+              "properties": {
+                "mode": { "type": "string", "enum": ["safeguard", "aggressive", "disabled"] },
+                "threshold": { "type": "integer", "description": "触发压缩的 token 阈值" }
+              }
+            },
+            "session": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "propagate": { "type": "boolean", "description": "是否将 session_id 传递给子 Agent" }
+              }
+            },
+            "subagents": {
+              "type": "object",
+              "properties": {
+                "maxConcurrent": { "type": "integer", "description": "最大并发子 Agent 数" },
+                "timeoutSeconds": { "type": "integer", "description": "子 Agent 超时秒数" }
+              }
+            }
+          }
+        },
+        "list": {
+          "type": "array",
+          "description": "Agent 列表",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "workspace", "model", "tools"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Agent 唯一标识符，用于 call_agent/spawn_agent",
+                "pattern": "^[a-z0-9_-]+$"
+              },
+              "name": { "type": "string", "description": "Agent 显示名称" },
+              "default": { "type": "boolean", "description": "是否为默认接收用户请求的 Agent" },
+              "workspace": { "type": "string", "description": "Agent 工作目录，包含 SOUL.md/AGENTS.md 等" },
+              "model": {
+                "type": "object",
+                "required": ["provider", "id"],
+                "properties": {
+                  "provider": { "type": "string", "description": "模型提供商，支持环境变量" },
+                  "id": { "type": "string", "description": "模型 ID，支持环境变量和默认值语法 ${VAR:-default}" },
+                  "stream": { "type": "boolean" }
+                }
+              },
+              "identity": {
+                "type": "object",
+                "description": "Agent 在流式输出中的展示信息",
+                "properties": {
+                  "name": { "type": "string" },
+                  "emoji": { "type": "string" }
+                }
+              },
+              "sandbox": {
+                "type": "object",
+                "description": "沙箱隔离配置",
+                "properties": {
+                  "mode": { "type": "string", "enum": ["all", "network", "filesystem", "none"] },
+                  "scope": { "type": "string", "enum": ["agent", "session", "global"] }
+                }
+              },
+              "tools": {
+                "type": "object",
+                "required": ["allow"],
+                "properties": {
+                  "allow": {
+                    "type": "array",
+                    "description": "允许使用的工具列表",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "call_agent", "spawn_agent",
+                        "session_read", "session_write",
+                        "mcp_read_file", "mcp_write_file", "mcp_create_directory",
+                        "mcp_exec", "mcp_fetch", "mcp_search", "mcp_memory"
+                      ]
+                    }
+                  },
+                  "deny": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "skills": {
+      "type": "object",
+      "description": "MCP Skills 配置",
+      "properties": {
+        "registry": { "type": "string", "enum": ["mcp"] },
+        "configFile": { "type": "string", "description": "详细 Skills 配置文件路径" },
+        "global": {
+          "type": "array",
+          "description": "全局可用的 MCP Skills",
+          "items": {
+            "type": "object",
+            "required": ["name", "source"],
+            "properties": {
+              "name": { "type": "string" },
+              "source": { "type": "string", "description": "npm:包名 或 python:模块名 或 http:URL" },
+              "args": { "type": "array", "items": { "type": "string" } },
+              "env": { "type": "object", "additionalProperties": { "type": "string" } },
+              "description": { "type": "string" },
+              "optional": { "type": "boolean", "description": "缺少依赖时是否跳过而不报错" }
+            }
+          }
+        }
+      }
+    },
+
+    "sessions": {
+      "type": "object",
+      "description": "会话管理配置",
+      "properties": {
+        "backend": { "type": "string", "enum": ["file", "redis", "sqlite"], "description": "会话存储后端" },
+        "path": { "type": "string", "description": "会话数据目录（file 模式）" },
+        "retention": { "type": "string", "description": "会话保留时长，如 7d、24h", "pattern": "^\\d+[dhm]$" },
+        "contextInjection": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "watchInterval": { "type": "integer", "description": "轮询 context.md 的间隔毫秒数" }
+          }
+        }
+      }
+    },
+
+    "stream": {
+      "type": "object",
+      "description": "流式输出配置",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "protocol": { "type": "string", "enum": ["sse", "websocket"] },
+        "endpoint": { "type": "string" },
+        "events": {
+          "type": "object",
+          "properties": {
+            "token":       { "type": "boolean", "description": "推送每个 token" },
+            "agentSwitch": { "type": "boolean", "description": "推送 Agent 切换事件" },
+            "toolCall":    { "type": "boolean", "description": "推送工具调用事件" },
+            "done":        { "type": "boolean", "description": "推送完成事件" }
+          }
+        }
+      }
+    },
+
+    "communication": {
+      "type": "object",
+      "description": "Agent 间通信配置",
+      "properties": {
+        "agentToAgent": {
+          "type": "object",
+          "properties": {
+            "enabled":  { "type": "boolean" },
+            "protocol": { "type": "string", "enum": ["internal", "http"] },
+            "stream":   { "type": "boolean" },
+            "allow":    { "type": "array", "items": { "type": "string" }, "description": "允许互相通信的 Agent ID 列表" }
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "description": "用户请求的路由绑定规则",
+          "items": {
+            "type": "object",
+            "required": ["agentId"],
+            "properties": {
+              "agentId": { "type": "string" },
+              "match": {
+                "type": "object",
+                "properties": {
+                  "channel": { "type": "string" },
+                  "userId":  { "type": "string" },
+                  "tag":     { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "memory": {
+      "type": "object",
+      "description": "记忆分层配置",
+      "properties": {
+        "working": {
+          "type": "object",
+          "description": "工作记忆（session 内有效）",
+          "properties": {
+            "backend":     { "type": "string", "enum": ["session"] },
+            "path":        { "type": "string" },
+            "ttl":         { "type": "string", "enum": ["session_end"] },
+            "description": { "type": "string" }
+          }
+        },
+        "longTerm": {
+          "type": "object",
+          "description": "长期记忆（跨 session 持久化）",
+          "properties": {
+            "backend":     { "type": "string", "enum": ["mcp_memory"] },
+            "skill":       { "type": "string" },
+            "retention":   { "type": "string", "pattern": "^\\d+[dhm]$" },
+            "description": { "type": "string" },
+            "saveOn":      { "type": "array", "items": { "type": "string" } },
+            "entities":    { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+
+    "blackboard": {
+      "type": "object",
+      "description": "共享黑板（Agent 间成果共享）配置",
+      "properties": {
+        "enabled":     { "type": "boolean" },
+        "path":        { "type": "string", "description": "黑板文件路径模板，{session_id} 会被替换" },
+        "description": { "type": "string" },
+        "artifacts": {
+          "type": "object",
+          "description": "标准 artifact 定义，key 为 artifact 名称",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "producer":  { "type": "string", "description": "负责写入的 Agent ID" },
+              "consumers": { "type": "array", "items": { "type": "string" }, "description": "订阅读取的 Agent ID 列表" }
+            }
+          }
+        },
+        "subscriptions": {
+          "type": "object",
+          "description": "每个 Agent 订阅的 artifact 列表",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "retryPolicy": {
+      "type": "object",
+      "description": "错误重试策略",
+      "properties": {
+        "maxAttempts":      { "type": "integer", "minimum": 1, "maximum": 10 },
+        "backoff":          { "type": "string", "enum": ["exponential", "linear", "fixed"] },
+        "baseDelaySeconds": { "type": "integer", "minimum": 1 },
+        "maxDelaySeconds":  { "type": "integer", "minimum": 1 },
+        "retryOn": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["TIMEOUT", "SEARCH_FAILED", "TOOL_ERROR", "RATE_LIMITED"] }
+        },
+        "checkpoint": {
+          "type": "object",
+          "properties": {
+            "enabled":     { "type": "boolean" },
+            "path":        { "type": "string" },
+            "description": { "type": "string" }
+          }
+        },
+        "fallback": {
+          "type": "object",
+          "properties": {
+            "onMaxAttemptsExceeded": { "type": "string", "enum": ["return_partial_with_notice", "fail", "notify_user"] },
+            "partialResultKey":      { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "approvalGates": {
+      "type": "object",
+      "description": "Human-in-the-loop 审批门配置",
+      "properties": {
+        "enabled":        { "type": "boolean" },
+        "signalPath":     { "type": "string", "description": "审批信号文件目录模板" },
+        "defaultTimeout": { "type": "string", "description": "审批超时时长，如 10min、1h" },
+        "onTimeout":      { "type": "string", "enum": ["auto_approve", "auto_deny"], "description": "非必须门的默认超时行为" },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "trigger", "required"],
+            "properties": {
+              "id":             { "type": "string", "description": "审批门唯一 ID" },
+              "trigger":        { "type": "string", "description": "触发条件描述" },
+              "description":    { "type": "string" },
+              "required":       { "type": "boolean", "description": "true = 超时自动 deny；false = 超时自动 approve" },
+              "autoApproveIf":  { "type": "string", "description": "满足此条件时跳过审批" },
+              "onDeny":         { "type": "string", "enum": ["abort_and_report", "skip_step", "notify_user"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

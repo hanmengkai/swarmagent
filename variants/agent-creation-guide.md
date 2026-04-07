@@ -14,7 +14,6 @@
 ### 步骤 2：复制目录
 
 ```bash
-# 复制基础模板目录
 cp -r src/<基础> src/<新ID>
 ```
 
@@ -25,7 +24,7 @@ cp -r src/<基础> src/<新ID>
 - `USER.md` — 服务对象、偏好设置
 
 **通常修改**:
-- `AGENTS.md` — 会话启动步骤、工具引用、流程规范
+- `AGENTS.md` — 会话启动步骤、工具引用、流程规范（见下方标准模板）
 
 **保持不变**:
 - `HEARTBEAT.md` — 通用模板，按需取消注释
@@ -50,12 +49,22 @@ cp -r src/<基础> src/<新ID>
   },
   "tools": {
     "allow": ["<工具列表>"],
-    "deny": ["<禁止工具>"]
+    "deny": []
   }
 }
 ```
 
-### 步骤 5：授权 agent 间通信
+同时在 `blackboard.subscriptions` 中为新 Agent 添加订阅：
+
+```json
+"blackboard": {
+  "subscriptions": {
+    "<新ID>": ["research_result"]
+  }
+}
+```
+
+### 步骤 5：授权 Agent 间通信
 
 在 `communication.agentToAgent.allow` 中添加新 ID：
 
@@ -77,9 +86,9 @@ cp -r src/<基础> src/<新ID>
 
 ---
 
-## AGENTS.md 标准写法
+## AGENTS.md 标准模板（完整版）
 
-新 Agent 的 AGENTS.md 必须包含会话和流式规范：
+新 Agent 的 AGENTS.md 必须包含以下所有部分：
 
 ```markdown
 ## 会话启动
@@ -88,6 +97,50 @@ cp -r src/<基础> src/<新ID>
 2. 读取 `USER.md`
 3. **获取 session_id** — 从任务上下文中提取
 4. 读取 `sessions/{session_id}/context.md`（如存在）
+5. **读取长期记忆** — `memory_search_nodes("{角色相关关键词}")` 召回已知偏好
+6. **读取黑板** — 检查 `sessions/{session_id}/blackboard.json`，获取订阅的 artifact
+
+## 结构化输出 Schema
+
+**所有交付必须严格遵循此 JSON 格式**，放在 Markdown 代码块中输出：
+
+​```json
+{
+  "type": "{agent_type}_result",
+  "version": "1.0",
+  "task_id": "{task_id}",
+  "session_id": "{session_id}",
+  "status": "completed | partial | failed",
+  ... 其他字段
+}
+​```
+
+## 写入黑板
+
+完成任务后，将结构化结果写入黑板：
+
+​```
+读取 sessions/{session_id}/blackboard.json
+→ 更新 artifacts.{blackboard_key}：
+{
+  "producer": "{agent_id}",
+  "timestamp": "{ISO timestamp}",
+  "task_id": "{task_id}",
+  "data": { ...上方 JSON Schema... }
+}
+→ 写回 blackboard.json
+​```
+
+## 长期记忆管理
+
+### 何时保存
+[定义该 Agent 负责保存的记忆类型]
+
+### 保存方式
+​```
+memory_create_entities([{ "name": "...", "entityType": "...", "observations": ["..."] }])
+​```
+保存前先 `memory_search_nodes` 检查是否已有同名实体，有则 `memory_add_observations` 追加。
 
 ## 流式输出规范
 
@@ -97,6 +150,14 @@ cp -r src/<基础> src/<新ID>
 ## 上下文干预处理
 
 定期检查 `sessions/{session_id}/signals/` 目录。
+
+## 错误恢复
+
+| 错误类型 | 处理方式 |
+|---------|---------|
+| 工具失败 | 指数退避重试（5s/10s/20s），最多 3 次 |
+| 任务超时 | 以 status: "partial" 返回已完成部分，revision_notes 说明缺失内容 |
+| 任务中断 | 写入检查点 `sessions/{session_id}/checkpoints/checkpoint-{task_id}-{step}.json`，恢复时从最近检查点继续 |
 ```
 
 ---
@@ -105,10 +166,10 @@ cp -r src/<基础> src/<新ID>
 
 | Agent 类型 | 推荐 allow | 推荐 deny |
 |-----------|-----------|----------|
-| 研究类 | read, web_search, fetch, call_agent | exec, session_write |
-| 写作类 | read, write, edit, fetch, call_agent | exec, browser, session_write |
-| 编码类 | read, write, edit, exec, call_agent | browser, session_write |
-| 审核类 | read, call_agent | write, exec, session_write |
+| 研究类 | mcp_read_file, mcp_write_file, mcp_search, mcp_fetch, mcp_memory, call_agent, session_read | mcp_exec |
+| 写作类 | mcp_read_file, mcp_write_file, mcp_fetch, mcp_memory, call_agent, session_read | mcp_exec |
+| 编码类 | mcp_read_file, mcp_write_file, mcp_create_directory, mcp_exec, mcp_memory, call_agent, session_read | — |
+| 审核类 | mcp_read_file, mcp_memory, call_agent, session_read | mcp_write_file, mcp_exec |
 | 协调类 | 全部 | 按需限制 |
 
 ---

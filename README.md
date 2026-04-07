@@ -188,12 +188,16 @@ curl -N -X POST http://localhost:3000/v1/agents/supervisor/chat \
 
 ---
 
-## 快速了解新特性
+## 快速了解特性
 
 - [会话体系 (sessions.md)](docs/sessions.md) — session_id 追踪与上下文干预
 - [流式对接 (streaming.md)](docs/streaming.md) — SSE 协议接入指南
 - [MCP Skills (skills.md)](docs/skills.md) — 加载开源 skill 的完整指南
 - [通信协议 (communication-protocol.md)](docs/communication-protocol.md) — agent 间消息格式
+- [黑板机制 (blackboard.md)](docs/blackboard.md) — 共享工作区，成果跨 agent 复用
+- [Memory 分层 (memory.md)](docs/memory.md) — 短期/工作/长期三层记忆架构
+- [错误恢复 (error-recovery.md)](docs/error-recovery.md) — 重试、检查点、优雅降级
+- [审批门 (approval-gates.md)](docs/approval-gates.md) — 高风险操作的人工确认机制
 
 ---
 
@@ -201,10 +205,12 @@ curl -N -X POST http://localhost:3000/v1/agents/supervisor/chat \
 
 1. **渐进式扩展**: 从单 agent 开始，遇到瓶颈再拆分
 2. **明确边界**: 每个 agent 只负责一个领域
-3. **结构化通信**: agent 间传递 JSON，减少理解偏差
-4. **最小权限**: 每个 agent 只开放完成任务所需的 skill
-5. **会话隔离**: 不同用户/任务使用独立 session_id
-6. **流式反馈**: 长任务要流式推送进度，避免用户等待
+3. **结构化输出**: 每个 agent 交付标准 JSON Schema，减少下游理解偏差
+4. **优先复用黑板**: 同一 session 内已有成果不重复生产
+5. **最小权限**: 每个 agent 只开放完成任务所需的 skill
+6. **会话隔离**: 不同用户/任务使用独立 session_id
+7. **流式反馈**: 长任务要流式推送进度，避免用户等待
+8. **审批高风险**: 不可逆操作必须人工确认后再执行
 
 ---
 

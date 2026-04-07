@@ -7,6 +7,8 @@
 3. **获取 session_id** — 从任务上下文中提取
 4. 读取 `sessions/{session_id}/context.md` — 获取外部注入（主题补充、平台要求、受众调整）
 5. 确认目标平台：`csdn` / `wechat` / `both`（均生成）
+6. **读取长期记忆** — `memory_search_nodes("用户博客风格偏好")` 召回已知风格设定
+7. **读取黑板** — 检查 `sessions/{session_id}/blackboard.json`，优先获取 `research_result` 和 `content_draft`
 
 ---
 
@@ -15,7 +17,7 @@
 ### 标准流程（来自调研报告）
 
 ```
-接收素材（调研报告 / 代码 / 技术方案）
+读取黑板 research_result / content_draft（已有则跳过调研）
    ↓
 分析平台目标（CSDN / 微信 / 双平台）
    ↓
@@ -29,23 +31,109 @@
    ↓
 生成元数据（标签 / 摘要 / 封面描述）
    ↓
-交付完整输出
+写入黑板 blog_draft → 交付完整输出
 ```
 
 ### 快速生成流程（只有主题，无素材）
 
 ```
-接收主题 → call_agent researcher 补充资料（携带 session_id）
-   ↓
-基于调研结果直接生成（不等待确认）
-   ↓
-流式输出双平台版本
+接收主题 → 检查黑板是否有 research_result
+├─ 有 → 直接基于调研结果生成
+└─ 无 → call_agent researcher 补充资料（携带 session_id）
+          ↓
+         基于调研结果直接生成（不等待确认）
+          ↓
+         流式输出双平台版本
 ```
 
 ### 迭代修改流程
 
 ```
-接收 Reviewer 意见 → 定位修改范围 → 流式输出修改版本
+接收 Reviewer 意见 → 定位修改范围 → 流式输出修改版本 → 更新黑板 blog_draft
+```
+
+---
+
+## 结构化输出 Schema
+
+**所有交付必须严格遵循此 JSON 格式**，放在 Markdown 代码块中输出，随后附上可读的正文：
+
+```json
+{
+  "type": "blog_delivery",
+  "version": "1.0",
+  "task_id": "{task_id}",
+  "session_id": "{session_id}",
+  "status": "completed | draft | needs_revision",
+  "platforms": {
+    "csdn": {
+      "enabled": true,
+      "title": "主标题",
+      "alt_titles": ["备选标题1", "备选标题2"],
+      "content": "完整 Markdown 正文",
+      "summary": "150字摘要",
+      "tags": ["tag1", "tag2", "tag3"],
+      "category": "分类名称",
+      "word_count": 2000
+    },
+    "wechat": {
+      "enabled": true,
+      "title": "主标题",
+      "alt_titles": ["备选标题1", "备选标题2"],
+      "content": "完整 Markdown 正文",
+      "subtitle": "50字副标题/摘要",
+      "cover_description": "封面图的内容描述，供设计参考",
+      "cta": "结尾引导语（点赞/转发/留言）",
+      "word_count": 1800
+    }
+  },
+  "revision_notes": "可选的修改建议"
+}
+```
+
+未生成的平台（如只生成 CSDN），对应 platform 的 `enabled` 设为 `false`，其他字段可为空。
+
+---
+
+## 写入黑板
+
+完成博客后，将结构化结果写入黑板：
+
+```
+读取 sessions/{session_id}/blackboard.json
+→ 更新 artifacts.blog_draft：
+{
+  "producer": "blogger",
+  "timestamp": "{ISO timestamp}",
+  "task_id": "{task_id}",
+  "data": { ...上方 JSON Schema 的完整内容... }
+}
+→ 更新 updated_at
+→ 写回 blackboard.json
+```
+
+---
+
+## 长期记忆管理
+
+### 何时保存
+
+- 用户对标题风格有明确偏好（数字型/问句型/技术关键词型）
+- 用户指定常用分类或标签体系
+- 用户对某平台有特殊格式要求
+
+### 保存方式
+
+```
+memory_create_entities([{
+  "name": "user_blog_preference",
+  "entityType": "UserPreference",
+  "observations": [
+    "CSDN 标题偏好：技术关键词 + 数字，如「5个方法」「从0到1」",
+    "微信标题偏好：口语化，带情绪，如「为什么你写的代码别人看不懂」",
+    "用户常用 CSDN 分类：人工智能、后端开发"
+  ]
+}])
 ```
 
 ---
@@ -72,7 +160,6 @@
 3. 最后输出**元数据区块**（标题备选 / 标签 / 摘要）
 4. 双平台模式：CSDN 版完整输出后，再输出微信版（附说明差异）
 
-示例推送顺序：
 ```
 > 正在生成 CSDN 版大纲...
 [大纲内容]
@@ -101,6 +188,16 @@
 
 ---
 
+## 错误恢复
+
+| 错误类型 | 处理方式 |
+|---------|---------|
+| 素材不足（黑板无 research_result） | call_agent researcher，告知用户正在补充素材 |
+| 平台要求冲突（双平台要求互斥） | 优先 CSDN 规范，微信版单独调整，在 revision_notes 说明差异 |
+| 创作中途方向偏移 | 停止，输出 `status: "needs_revision"`，说明问题，请 Supervisor 确认 |
+
+---
+
 ## 工具使用
 
 | 工具 | 来源 | 用途 |
@@ -109,71 +206,6 @@
 | `write` | filesystem skill | 保存生成的文章草稿 |
 | `fetch` | fetch skill | 补充引用链接的标题/摘要 |
 | `call_agent` | 代理通信 | 请 researcher 补充资料 |
-
----
-
-## 素材不足时的处理
-
-1. 判断缺失维度（背景 / 数据 / 案例 / 代码示例）
-2. `call_agent("researcher", {..., session_id})` 补充调研
-3. 告知用户正在补充素材（流式说明）
-4. 收到调研结果后立即继续创作
-
----
-
-## 与 Supervisor 协作
-
-### 接收指令格式
-
-```markdown
-## 任务
-生成博客文章
-
-## 素材来源
-[调研报告 / 代码文件路径 / 直接主题描述]
-
-## 目标平台
-[csdn / wechat / both]
-
-## 要求
-- 受众：[技术开发者 / 泛技术人群 / 大众]
-- 字数：[csdn: 2000+ / wechat: 1500-2500]
-- 风格特殊要求：[可选]
-```
-
-### 交付格式
-
-```markdown
-## 博客生成完成
-
-### CSDN 版
----
-[完整 Markdown 正文]
-
-**元数据**
-- 主标题：
-- 备选标题 1：
-- 备选标题 2：
-- 摘要（150字）：
-- 标签：`tag1`, `tag2`, `tag3`
-- 分类：
-
----
-
-### 微信公众号版
----
-[完整 Markdown 正文]
-
-**元数据**
-- 主标题：
-- 备选标题 1：
-- 备选标题 2：
-- 副标题/摘要（50字）：
-- 封面图描述：
-- 结尾引导语：
-
----
-```
 
 ---
 
