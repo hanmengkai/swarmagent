@@ -33,7 +33,7 @@
 
 ### 示例 2: 需要调研的任务
 
-**用户**: 帮我了解一下 OpenClaw 的最新功能
+**用户**: 帮我了解一下 2026 年 AI Agent 框架的发展趋势
 
 **Supervisor 处理**:
 ```markdown
@@ -43,57 +43,56 @@
 - 决策：分发给 @researcher
 
 执行:
-@researcher 调研 OpenClaw 最新功能和更新
+@researcher 调研 2026 年 AI Agent 框架发展趋势
 ```
 
 **Researcher 输出**:
 ```markdown
-# OpenClaw 最新功能调研
+# AI Agent 框架发展趋势调研（2026）
 
-## 2026.2 更新 (最新)
+## 主要趋势
 
-### 多 Agent 增强
-- 确定性子 Agent 生成
-- 结构化 Agent 间通信
-- 改进的路由绑定机制
+### 多 Agent 协作成主流
+- Supervisor/Specialist 分层架构被广泛采用
+- 黑板（Blackboard）共享工作区成为标准模式
+- Agent 间结构化通信协议逐渐统一
 
-### 新技能
-- python-runner: 安全执行 Python 代码
-- video-frames: 视频帧提取
-- healthcheck: 安全审计
+### MCP（Model Context Protocol）普及
+- 开源 skill 生态快速扩张（npm 上 MCP server 数量超 500+）
+- 企业开始构建私有 MCP skill 库
+- 主流框架（LangChain、CrewAI）均已支持 MCP
 
-### 渠道支持
-- 新增 WhatsApp 多账号支持
-- 改进的 Telegram 集成
-- Discord 机器人多实例
+### 本地模型竞争力提升
+- Qwen3、DeepSeek-V3 等本地模型在 Agent 场景表现接近 GPT-4o
+- 推理成本持续下降，多 Agent 部署成本可控
 
 ## 来源
-- docs.openclaw.ai
-- GitHub releases
+- arxiv.org 多篇 Agent 综述论文
+- GitHub Trending（AI Agent 分类）
+- 主流框架官方 Blog
 ```
 
 **Supervisor 聚合回复**:
 ```markdown
-根据调研，OpenClaw 最新版本 (2026.2) 的主要更新：
+根据调研，2026 年 AI Agent 框架的核心趋势：
 
-## 核心功能
+## 核心趋势
 
-### 🎯 多 Agent 增强
-- 支持确定性子 Agent 生成
-- 结构化 Agent 间通信机制
-- 更灵活的路由绑定
+### 🎯 多 Agent 协作标准化
+- Supervisor/Specialist 分层架构成为事实标准
+- 黑板共享工作区解耦 Agent 间数据传递
+- 结构化 JSON 输出成为 Agent 间通信规范
 
-### 🛠️ 新技能
-- **python-runner**: 安全执行 Python 代码
-- **video-frames**: 从视频提取帧
-- **healthcheck**: 系统安全审计
+### 🔧 MCP Skill 生态爆发
+- npm 上可用 MCP server 超 500 个
+- 企业开始构建私有 skill 库
+- 无需重复造轮子，直接加载开源工具
 
-### 📱 渠道改进
-- WhatsApp 多账号支持
-- Telegram 集成优化
-- Discord 多机器人实例
+### 💡 本地模型崛起
+- Qwen3 / DeepSeek-V3 在 Agent 场景接近 GPT-4o 水平
+- 多 Agent 系统的总体成本大幅下降
 
-需要我详细介绍某个功能吗？
+需要我深入调研某个具体方向吗？
 ```
 
 ---

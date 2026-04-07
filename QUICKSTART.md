@@ -1,17 +1,5 @@
 # 快速启动指南
 
-## 已完成的优化
-
-### ✅ 高优先级
-1. **Agent 间通信** - 实现了 `call_agent` 和 `spawn_agent` 工具
-2. **MCP Skills 加载器** - 支持动态加载 MCP 服务器作为工具
-
-### ✅ 中优先级
-3. **会话系统增强** - 信号处理（pause/resume/inject）和上下文注入
-4. **流式事件完整** - token/agent_switch/tool_call/tool_result/error/done
-
----
-
 ## 启动步骤
 
 ### 1. 安装依赖
