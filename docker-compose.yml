@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  swarmagent:
+    build: .
+    container_name: swarmagent
+    ports:
+      - "8000:8000"
+    environment:
+      - MODEL_PROVIDER=${MODEL_PROVIDER:-dashscope}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - SUPERVISOR_MODEL=${SUPERVISOR_MODEL:-qwen-plus}
+      - RESEARCHER_MODEL=${RESEARCHER_MODEL:-qwen-plus}
+      - WRITER_MODEL=${WRITER_MODEL:-qwen-plus}
+      - CODER_MODEL=${CODER_MODEL:-qwen-coder-plus}
+      - BLOGGER_MODEL=${BLOGGER_MODEL:-qwen-plus}
+      - BRAVE_API_KEY=${BRAVE_API_KEY:-}
+      - WORKSPACE_ROOT=/app/workspace
+      - TIMEZONE=${TIMEZONE:-Asia/Shanghai}
+    volumes:
+      # 持久化会话数据
+      - swarmagent_sessions:/app/sessions
+      # 挂载工作目录
+      - swarmagent_workspace:/app/workspace
+      # 可选：挂载自定义配置
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # 可选：Redis 用于会话后端（高级用法）
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: swarmagent-redis
+  #   volumes:
+  #     - swarmagent_redis:/data
+  #   restart: unless-stopped
+
+volumes:
+  swarmagent_sessions:
+    driver: local
+  swarmagent_workspace:
+    driver: local
+  # swarmagent_redis:
+  #   driver: local
+
+networks:
+  default:
+    name: swarmagent-network
