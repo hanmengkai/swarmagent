@@ -6,6 +6,8 @@ from app.core.config import AgentConfig
 from app.core.llm_client import LLMClient
 from app.core.tool_registry import get_tools_schema, get_handler, load_all_tools
 from app.session.manager import read_context
+from app.session.blackboard import get_subscribed_context, write_artifact, get_producer_key
+from app.core.retry import CheckpointManager
 from app.sse.emitter import SSEEmitter
 
 load_all_tools()
@@ -26,6 +28,7 @@ class Agent:
         self.emitter = emitter
         self._llm = LLMClient(config)
         self._tools_schema = get_tools_schema(config.allowed_tools)
+        self._checkpoints = CheckpointManager(f"sessions/{session_id}/checkpoints")
 
     def build_system_prompt(self) -> str:
         parts: list[str] = []
@@ -41,28 +44,41 @@ class Agent:
         if ctx:
             parts.append(f"\n## 当前会话上下文\n\n{ctx}")
 
+        # Inject blackboard artifacts this agent subscribes to
+        bb_ctx = get_subscribed_context(self.session_id, self.agent_id)
+        if bb_ctx:
+            parts.append(f"\n## 黑板共享成果（来自其他 Agent）\n\n{bb_ctx}")
+
         return "\n\n---\n\n".join(parts)
 
     async def run(self, user_message: str, history: list[dict] | None = None) -> str:
         from app.session.signal_handler import SignalHandler
 
         system_prompt = self.build_system_prompt()
-        messages: list[dict] = [{"role": "system", "content": system_prompt}]
-        if history:
-            messages.extend(history)
-        messages.append({"role": "user", "content": user_message})
+
+        # Try to resume from checkpoint (allows recovery after failure)
+        checkpoint_data = self._checkpoints.load(self.agent_id, "messages")
+        if checkpoint_data and checkpoint_data.get("user_message") == user_message:
+            messages: list[dict] = checkpoint_data["messages"]
+            await self.emitter.emit_token(f"\n[从检查点恢复，已有 {len(messages)} 条消息]\n", self.agent_id)
+        else:
+            messages = [{"role": "system", "content": system_prompt}]
+            if history:
+                messages.extend(history)
+            messages.append({"role": "user", "content": user_message})
 
         full_text = ""
         max_iterations = 10  # guard against infinite tool loops
         signal_handler = SignalHandler(self.session_id)
 
-        for _ in range(max_iterations):
-            # Process signals before each iteration
+        for iteration in range(max_iterations):
+            # Process signals (pause/inject/approval) before each iteration
             injected = await signal_handler.process_signals()
             if injected:
                 for msg in injected:
                     messages.append({"role": "user", "content": f"[注入消息] {msg}"})
                     await self.emitter.emit_token(f"\n[收到注入消息: {msg[:50]}...]\n", self.agent_id)
+
             iteration_text = ""
             pending_tool_calls: list[dict] = []
             finish_type = "done"
@@ -106,9 +122,35 @@ class Agent:
                     "content": str(result),
                 })
 
+            # Save checkpoint after each iteration (enables resume on failure)
+            self._checkpoints.save(
+                self.agent_id, "messages",
+                {"user_message": user_message, "messages": messages, "iteration": iteration},
+            )
+
+        # Write final result to blackboard for downstream agents
+        if full_text:
+            producer_key = get_producer_key(self.agent_id)
+            if producer_key:
+                write_artifact(self.session_id, producer_key, full_text, self.agent_id)
+
+        # Clean up checkpoint on successful completion
+        self._checkpoints.cleanup(self.agent_id, keep_last=0)
+
         return full_text
 
     async def handle_tool_call(self, tool_name: str, args: dict) -> str:
+        from app.session.signal_handler import SignalHandler
+
+        # Check approval gate for high-risk tool execution
+        if self._is_high_risk(tool_name):
+            signal_handler = SignalHandler(self.session_id)
+            desc = f"Agent [{self.agent_id}] 即将执行高风险操作: {tool_name}({args})"
+            await self.emitter.emit_token(f"\n[等待审批: {tool_name}]\n", self.agent_id)
+            approved = await signal_handler.request_approval("high_risk_code", desc)
+            if not approved:
+                return f"[操作已被用户拒绝: {tool_name}]"
+
         handler_factory = get_handler(tool_name)
         if handler_factory is None:
             return f"[未知工具: {tool_name}]"
@@ -118,3 +160,7 @@ class Agent:
         except Exception as e:
             await self.emitter.emit_error(self.agent_id, str(e))
             return f"[工具执行错误: {e}]"
+
+    def _is_high_risk(self, tool_name: str) -> bool:
+        """Only coder's mcp_exec requires approval (matches high_risk_code gate)."""
+        return self.agent_id == "coder" and tool_name == "mcp_exec"

@@ -142,6 +142,30 @@
           ],
           "deny": []
         }
+      },
+
+      {
+        "_note": "EXAMPLE DOMAIN AGENT — delete this entry + src/ai_news/ to restore clean template",
+        "id": "ai_news",
+        "name": "AI新闻情报官",
+        "workspace": "./src/ai_news",
+        "model": {
+          "provider": "${MODEL_PROVIDER}",
+          "id": "${AI_NEWS_MODEL:-qwen-plus}",
+          "stream": true
+        },
+        "identity": {
+          "name": "情报官",
+          "emoji": "📰"
+        },
+        "tools": {
+          "allow": [
+            "mcp_search", "mcp_fetch",
+            "mcp_read_file", "mcp_write_file",
+            "session_read"
+          ],
+          "deny": []
+        }
       }
     ]
   },
@@ -202,7 +226,7 @@
       "enabled": true,
       "protocol": "internal",
       "stream": true,
-      "allow": ["supervisor", "researcher", "writer", "coder", "blogger"]
+      "allow": ["supervisor", "researcher", "writer", "coder", "blogger", "ai_news"]
     },
     "bindings": [
       {
@@ -249,13 +273,18 @@
       "blog_draft": {
         "producer": "blogger",
         "consumers": ["supervisor"]
+      },
+      "ai_news_report": {
+        "_note": "EXAMPLE — remove with ai_news agent",
+        "producer": "ai_news",
+        "consumers": ["writer", "blogger", "supervisor"]
       }
     },
     "subscriptions": {
-      "writer":   ["research_result"],
-      "blogger":  ["research_result", "content_draft"],
+      "writer":   ["research_result", "ai_news_report"],
+      "blogger":  ["research_result", "content_draft", "ai_news_report"],
       "coder":    ["research_result"],
-      "supervisor": ["research_result", "content_draft", "code_draft", "blog_draft"]
+      "supervisor": ["research_result", "content_draft", "code_draft", "blog_draft", "ai_news_report"]
     }
   },
 

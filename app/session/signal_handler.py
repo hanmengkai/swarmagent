@@ -1,5 +1,6 @@
-"""Signal handler — process pause/inject/resume signals during agent execution."""
+"""Signal handler — process pause/inject/resume/approval signals during agent execution."""
 import asyncio
+import time
 from pathlib import Path
 from app.session.manager import get_session_dir
 
@@ -38,6 +39,46 @@ class SignalHandler:
 
         # Check inject messages
         return await self.check_inject_messages()
+
+    async def request_approval(
+        self,
+        gate_id: str,
+        description: str,
+        timeout_seconds: int = 600,
+    ) -> bool:
+        """
+        Request user approval for a high-risk operation.
+
+        Creates an approval-request file and waits for approve/deny signal.
+        Returns True if approved (or timeout with auto_approve), False if denied.
+        """
+        ts = int(time.time() * 1000)
+        request_file = self.signals_dir / f"approval-request-{gate_id}-{ts}.txt"
+        approve_file = self.signals_dir / f"approval-approve-{gate_id}"
+        deny_file = self.signals_dir / f"approval-deny-{gate_id}"
+
+        # Write the request so external clients can display it
+        request_file.write_text(
+            f"gate_id={gate_id}\ntimestamp={ts}\ndescription={description}\n",
+            encoding="utf-8",
+        )
+
+        elapsed = 0.0
+        while elapsed < timeout_seconds:
+            if deny_file.exists():
+                deny_file.unlink()
+                request_file.unlink(missing_ok=True)
+                return False
+            if approve_file.exists():
+                approve_file.unlink()
+                request_file.unlink(missing_ok=True)
+                return True
+            await asyncio.sleep(1.0)
+            elapsed += 1.0
+
+        # Timeout → auto-approve (matches swarm.json onTimeout: "auto_approve")
+        request_file.unlink(missing_ok=True)
+        return True
 
 
 def create_pause_signal(session_id: str) -> None:

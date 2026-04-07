@@ -139,6 +139,11 @@ swarmAgent/
 │   ├── reviewer.md
 │   ├── translator.md
 │   └── agent-creation-guide.md  # 新建 agent 完整指南
+├── changelog/
+│   ├── CHANGELOG.md             # 完整版本变更历史
+│   ├── VERIFICATION.md          # 验证计划
+│   ├── VERIFICATION_REPORT.md   # 验证报告
+│   └── OPTIMIZATION_SUMMARY.md  # 优化记录
 ├── deploy.sh                    # 环境初始化脚本
 ├── .env.example                 # 环境变量模板
 ├── requirements.txt
@@ -247,6 +252,9 @@ curl -N -X POST http://localhost:3000/v1/agents/supervisor/chat \
 - [速查手册 (quick-reference.md)](docs/quick-reference.md)
 - [故障排查 (troubleshooting.md)](docs/troubleshooting.md)
 - [新建 Agent 指南 (agent-creation-guide.md)](variants/agent-creation-guide.md)
+
+### 版本历史
+- [变更日志 (CHANGELOG.md)](changelog/CHANGELOG.md)
 
 ---
 
