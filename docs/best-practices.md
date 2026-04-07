@@ -265,17 +265,21 @@ Supervisor 决策树:
 **排查步骤**:
 
 ```bash
-# 1. 检查 Agent 状态
-openclaw agents list
+# 1. 检查 Agent 配置是否正确加载
+cat config/swarm.json | python -m json.tool > /dev/null && echo "配置 JSON 格式正常"
 
-# 2. 检查日志
-openclaw gateway logs --agent <agentId>
+# 2. 检查日志（取决于你的框架）
+# Node.js 网关：tail -f logs/gateway.log
+# Python/FastAPI：查看 uvicorn 启动日志
+# LangGraph：查看 Python stderr 输出
 
-# 3. 检查会话
-openclaw sessions list
+# 3. 检查会话数据
+ls -la sessions/
+cat sessions/<session_id>/meta.json
 
-# 4. 重启 Gateway (最后手段)
-openclaw gateway restart
+# 4. 重启服务（最后手段）
+# Python：Ctrl+C 后重新运行 python main.py
+# Docker：docker restart <container_name>
 ```
 
 **预防措施**:
