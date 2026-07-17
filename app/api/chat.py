@@ -1,6 +1,7 @@
 """POST /v1/agents/{agent_id}/chat → SSE stream"""
 import asyncio
 import time
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
@@ -17,7 +18,7 @@ router = APIRouter()
 
 class ChatRequest(BaseModel):
     message: str
-    session_id: str | None = None
+    session_id: UUID | None = None
 
 
 async def _run_agent(
@@ -50,7 +51,7 @@ async def chat(agent_id: str, req: ChatRequest):
         agent_id = get_default_agent_id()
 
     # Session management
-    session_id = req.session_id
+    session_id = str(req.session_id) if req.session_id else None
     if not session_id or not session_manager.session_exists(session_id):
         session_id = session_manager.create_session()
 

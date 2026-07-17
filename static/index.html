@@ -46,6 +46,11 @@
     font-size: 13px; color: #64748b; display: flex; align-items: center; gap: 8px;
   }
   #session-id-display { font-family: monospace; font-size: 11px; color: #475569; }
+  #api-key-btn {
+    margin-left: auto; padding: 5px 10px; border: 1px solid #2d3148;
+    background: #0f1117; color: #94a3b8; border-radius: 6px; cursor: pointer;
+  }
+  #api-key-btn.configured { color: #34d399; border-color: #065f46; }
 
   /* Messages */
   #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
@@ -213,6 +218,7 @@
   <div id="chat-header">
     <span>会话 ID：</span>
     <span id="session-id-display">—</span>
+    <button id="api-key-btn" title="仅保存在当前浏览器会话">配置 API Key</button>
   </div>
   <div id="messages"></div>
   <div id="input-area">
@@ -258,17 +264,40 @@ let currentBubble = null;   // DOM element currently streaming into
 let currentBubbleText = ''; // raw markdown accumulating
 let streaming = false;
 let lastAgentText = '';     // tracks last agent's full text for final output panel
+let apiKey = sessionStorage.getItem('swarmApiKey') || '';
 
 // ── DOM refs ───────────────────────────────────────────────────────
 const messagesEl = document.getElementById('messages');
 const msgInput   = document.getElementById('msg-input');
 const sendBtn    = document.getElementById('send-btn');
 const sessionIdDisplay = document.getElementById('session-id-display');
+const apiKeyBtn = document.getElementById('api-key-btn');
+
+function updateApiKeyButton() {
+  apiKeyBtn.classList.toggle('configured', Boolean(apiKey));
+  apiKeyBtn.textContent = apiKey ? 'API Key 已配置' : '配置 API Key';
+}
+
+function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (apiKey) headers.set('X-API-Key', apiKey);
+  return fetch(url, { ...options, headers });
+}
+
+apiKeyBtn.onclick = () => {
+  const value = prompt('输入 SWARM_API_KEY；留空可清除。密钥仅保存在当前浏览器会话。', apiKey);
+  if (value === null) return;
+  apiKey = value.trim();
+  if (apiKey) sessionStorage.setItem('swarmApiKey', apiKey);
+  else sessionStorage.removeItem('swarmApiKey');
+  updateApiKeyButton();
+  loadSessions();
+};
 
 // ── Session management ─────────────────────────────────────────────
 async function loadSessions() {
   try {
-    const res = await fetch('/v1/sessions');
+    const res = await apiFetch('/v1/sessions');
     const data = await res.json();
     renderSessionList(data.sessions || []);
   } catch (e) { console.warn('load sessions failed', e); }
@@ -295,7 +324,7 @@ function renderSessionList(sessions) {
 
 async function deleteSession(id) {
   if (!confirm('确定删除此会话？')) return;
-  await fetch(`/v1/sessions/${id}`, { method: 'DELETE' });
+  await apiFetch(`/v1/sessions/${id}`, { method: 'DELETE' });
   if (currentSessionId === id) {
     currentSessionId = null;
     messagesEl.innerHTML = '';
@@ -316,7 +345,7 @@ async function switchSession(id) {
   lastAgentText = '';
 
   try {
-    const res = await fetch(`/v1/sessions/${id}`);
+    const res = await apiFetch(`/v1/sessions/${id}`);
     const data = await res.json();
     // Replay history
     (data.history || []).forEach(ev => {
@@ -402,7 +431,7 @@ async function sendMessage(text) {
   const body = { message: text };
   if (currentSessionId) body.session_id = currentSessionId;
 
-  const response = await fetch(`/v1/agents/supervisor/chat`, {
+  const response = await apiFetch(`/v1/agents/supervisor/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -542,7 +571,7 @@ document.addEventListener('click', (e) => {
 
 ctxSaveBtn.onclick = async () => {
   if (!currentSessionId) { alert('请先开始一个会话'); return; }
-  await fetch(`/v1/sessions/${currentSessionId}/context`, {
+  await apiFetch(`/v1/sessions/${currentSessionId}/context`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content: ctxTextarea.value }),
@@ -574,6 +603,7 @@ outputCopyBtn.onclick = () => {
 outputCloseBtn.onclick = () => { outputPanel.classList.remove('open'); };
 
 // ── Init ───────────────────────────────────────────────────────────
+updateApiKeyButton();
 loadSessions();
 msgInput.focus();
 </script>
