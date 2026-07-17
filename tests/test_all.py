@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """SwarmAgent 完整验证测试套件 - 运行所有 R1-R8 测试."""
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+os.environ["PYTHONUTF8"] = "1"
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 TEST_DIR = Path(__file__).parent
 
@@ -42,7 +47,7 @@ def main():
     """运行所有测试."""
     print("\n" + "="*70)
     print(" SwarmAgent 完整验证测试套件")
-    print(" 目标：验证主分支是否为完美通用模板")
+    print(" 目标：验证可运行 MVP 的基础契约")
     print("="*70)
     
     results = []
@@ -68,7 +73,7 @@ def main():
     print(f"{'='*70}")
     
     if passed == total:
-        print("\n🎉 恭喜！所有验证通过！主分支已达到完美模板标准！")
+        print("\n🎉 所有基础验证通过。")
         return 0
     else:
         print(f"\n⚠️  有 {total - passed} 轮验证失败，请检查修复。")

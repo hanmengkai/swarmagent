@@ -51,7 +51,6 @@ def get_subscribed_context(session_id: str, agent_id: str) -> str:
         if key in bb:
             entry = bb[key]
             producer = entry.get("producer", "unknown")
-            ts = entry.get("timestamp", 0)
             value = entry.get("value", "")
             lines.append(f"### [{key}] (来自 {producer})\n{value}")
 

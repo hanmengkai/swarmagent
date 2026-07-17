@@ -52,7 +52,7 @@ def test_call_agent_schema():
     assert "agent_id" in params["properties"]
     assert "task" in params["properties"]
     
-    print(f"  [OK] call_agent schema 正确")
+    print("  [OK] call_agent schema 正确")
     print(f"    描述：{schema['function']['description'][:50]}...")
     
     return True
@@ -81,7 +81,7 @@ def test_spawn_agent_schema():
     assert "agent_id" in params["properties"]
     assert "task" in params["properties"]
     
-    print(f"  [OK] spawn_agent schema 正确")
+    print("  [OK] spawn_agent schema 正确")
     print(f"    描述：{schema['function']['description'][:50]}...")
     
     return True

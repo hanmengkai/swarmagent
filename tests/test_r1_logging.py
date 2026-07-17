@@ -3,6 +3,8 @@ import asyncio
 import sys
 from pathlib import Path
 
+import pytest
+
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -37,6 +39,7 @@ def test_logging():
     return True
 
 
+@pytest.mark.asyncio
 async def test_retry_success():
     """测试重试机制 - 成功场景."""
     print("\n[TEST] 重试机制（成功）...")
@@ -59,6 +62,7 @@ async def test_retry_success():
     return True
 
 
+@pytest.mark.asyncio
 async def test_retry_exhausted():
     """测试重试机制 - 耗尽场景."""
     print("\n[TEST] 重试机制（耗尽）...")

@@ -1,6 +1,5 @@
 """Agent base class — builds system prompt and runs ReAct loop."""
-import time
-from pathlib import Path
+import asyncio
 
 from app.core.config import AgentConfig
 from app.core.llm_client import LLMClient
@@ -146,7 +145,7 @@ class Agent:
         if tool_calls and all(
             call["function"]["name"] == "spawn_agent" for call in tool_calls
         ):
-            return list(await __import__("asyncio").gather(
+            return list(await asyncio.gather(
                 *(execute_one(call) for call in tool_calls)
             ))
 

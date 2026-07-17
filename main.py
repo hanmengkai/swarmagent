@@ -1,4 +1,5 @@
 """SwarmAgent — FastAPI 入口"""
+import os
 import uvicorn
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +16,7 @@ from app.api.health import router as health_router
 setup_logging(log_level="INFO", log_format="console")
 logger = get_logger("main")
 
-app = FastAPI(title="SwarmAgent", version="2.1.0")
+app = FastAPI(title="SwarmAgent", version="2.3.0")
 app.add_middleware(APIKeyMiddleware)
 
 # API routers
@@ -35,4 +36,5 @@ async def root():
 
 if __name__ == "__main__":
     logger.info("swarmagent_starting", host="0.0.0.0", port=8000)
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    reload_enabled = os.environ.get("SWARM_RELOAD", "").lower() in {"1", "true", "yes"}
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=reload_enabled)

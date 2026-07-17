@@ -47,7 +47,7 @@ def test_template_config():
         config_file = template_dir / "config.json"
         if config_file.exists():
             import json
-            config = json.loads(config_file.read_text())
+            config = json.loads(config_file.read_text(encoding="utf-8"))
             assert "workflow" in config or "agents" in config, f"{template_dir.name} 配置不完整"
             print(f"  [OK] {template_dir.name}: config.json 有效")
     
@@ -64,14 +64,14 @@ def test_agent_creation_guide():
         print("  [SKIP] agent-creation-guide.md 不存在")
         return True
     
-    content = guide_path.read_text()
+    content = guide_path.read_text(encoding="utf-8")
     
     # Check for key sections
     required_sections = ["SOUL", "AGENTS", "workspace"]
     for section in required_sections:
         assert section.lower() in content.lower(), f"缺少 {section} 相关内容"
     
-    print(f"  [OK] Agent 创建指南完整")
+    print("  [OK] Agent 创建指南完整")
     
     return True
 

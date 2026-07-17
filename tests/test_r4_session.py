@@ -38,7 +38,7 @@ def test_session_context():
     context = read_context(session_id)
     assert context == "测试上下文内容"
     
-    print(f"  [OK] 上下文读写正常")
+    print("  [OK] 上下文读写正常")
     
     # Cleanup
     delete_session(session_id)
@@ -63,7 +63,7 @@ def test_signal_check():
     signal = check_signal(session_id, "pause")
     assert signal is not None
     
-    print(f"  [OK] 信号检查正常")
+    print("  [OK] 信号检查正常")
     
     # Cleanup
     delete_session(session_id)

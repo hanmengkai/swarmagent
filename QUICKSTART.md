@@ -1,207 +1,120 @@
 # 快速启动指南
 
-## 启动步骤
+## 1. 准备环境
 
-### 1. 安装依赖
+- Python 3.11+
+- Node.js 20+（仅默认 stdio MCP server 需要）
 
 ```bash
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# Linux/macOS
+source .venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-### 2. 配置环境变量
+## 2. 配置模型
 
 ```bash
 cp .env.example .env
-# 编辑 .env，填入你的 API Key
 ```
 
-必需配置：
+DashScope 示例：
+
 ```bash
-MODEL_PROVIDER=openai
-OPENAI_API_KEY=sk-xxx
+OPENAI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+OPENAI_API_KEY=your-api-key
+SUPERVISOR_MODEL=qwen-plus
+RESEARCHER_MODEL=qwen-plus
+WRITER_MODEL=qwen-plus
+CODER_MODEL=qwen-coder-plus
 ```
 
-可选配置（MCP Skills）：
+OpenAI 示例：
+
 ```bash
-BRAVE_API_KEY=xxx        # 网络搜索
-GITHUB_TOKEN=xxx         # GitHub 操作
-WORKSPACE_ROOT=.         # 工作空间
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_API_KEY=your-api-key
+SUPERVISOR_MODEL=gpt-4o-mini
 ```
 
-### 3. 启动服务
+`MODEL_PROVIDER` 当前主要用于配置描述；实际请求由 `OPENAI_BASE_URL`、`OPENAI_API_KEY` 和各 Agent 模型 ID 决定。
+
+## 3. 启动
 
 ```bash
 python main.py
 ```
 
-服务将在 `http://localhost:8000` 启动
-
-### 4. 访问 Web UI
-
-打开浏览器访问：`http://localhost:8000`
-
----
-
-## API 端点
-
-### 聊天接口
-```bash
-POST /v1/agents/default/chat
-Content-Type: application/json
-
-{
-  "message": "帮我调研一下 2026 年 AI Agent 的发展趋势",
-  "session_id": "optional-uuid"
-}
-```
-
-返回 SSE 流式响应。
-
-### 会话控制
+访问 `http://localhost:8000`，健康检查为：
 
 ```bash
-# 暂停会话
-POST /v1/sessions/{session_id}/pause
-
-# 恢复会话
-POST /v1/sessions/{session_id}/resume
-
-# 注入消息
-POST /v1/sessions/{session_id}/inject
-Content-Type: application/json
-{"message": "请关注中国市场"}
-
-# 更新上下文
-PUT /v1/sessions/{session_id}/context
-Content-Type: application/json
-{"message": "用户是技术决策者，关注成本和可行性"}
+curl http://localhost:8000/health
 ```
 
----
+## 4. 配置 API Key 边界
 
-## 测试 Agent 协作
+本地单人开发可不设置。只要服务可能被其他人访问，就应在 `.env` 中设置：
 
-### 示例 1：调研 + 写作（Pipeline）
-
-```
-用户: 帮我写一篇关于多 Agent 架构的技术博客
-
-流程:
-1. Supervisor 收到请求
-2. 委派 researcher 调研资料
-3. 委派 writer 撰写文章
-4. Supervisor 审核并返回
-```
-
-### 示例 2：并行任务（Parallel）
-
-```
-用户: 同时分析 OpenAI、Anthropic、Google 三家的 Agent 产品
-
-流程:
-1. Supervisor 收到请求
-2. 并行启动 3 个 researcher 实例
-3. 等待所有结果返回
-4. Supervisor 聚合并对比
-```
-
----
-
-## 新增功能说明
-
-### 1. Agent 通信工具
-
-**call_agent** - 同步调用，等待结果
-```json
-{
-  "agent_id": "researcher",
-  "task": "调研 AI Agent 市场规模",
-  "reason": "需要数据支撑"
-}
-```
-
-**spawn_agent** - 异步调用，并行执行
-```json
-{
-  "agent_id": "researcher",
-  "task": "分析竞品 A",
-  "timeout": 300
-}
-```
-
-### 2. MCP Skills
-
-已集成的 MCP 工具：
-- `mcp_read_file` - 读取文件
-- `mcp_fetch` - 抓取 URL
-- `mcp_search` - 网络搜索（需要 BRAVE_API_KEY）
-
-配置文件：`config/skills.json`
-
-### 3. 会话控制
-
-**暂停/恢复**：在长任务执行中暂停，修改上下文后恢复
-
-**消息注入**：运行时向 agent 注入新指令
-
-**上下文更新**：动态修改 `sessions/{id}/context.md`
-
-### 4. 流式事件
-
-前端可监听的事件类型：
-- `token` - 文本流
-- `agent_switch` - Agent 切换
-- `tool_call` - 工具调用
-- `tool_result` - 工具结果
-- `error` - 错误信息
-- `done` - 完成
-
----
-
-## 故障排查
-
-### MCP Skills 无法加载
-
-检查 Node.js 版本：
 ```bash
-node --version  # 需要 v20+
+SWARM_API_KEY=replace-with-a-long-random-value
 ```
 
-测试 MCP server：
+API 客户端使用下面任一种方式：
+
 ```bash
-npx -y @modelcontextprotocol/server-filesystem . --test
+X-API-Key: replace-with-a-long-random-value
+Authorization: Bearer replace-with-a-long-random-value
 ```
 
-### Agent 无法通信
+Web UI 右上角可以配置 API Key，值只保存在 `sessionStorage`。
 
-检查配置文件：
+## 5. 调用聊天接口
+
 ```bash
-cat config/swarm.json | grep -A 5 "tools"
+curl -N http://localhost:8000/v1/agents/default/chat \
+  -H "Content-Type: application/json" \
+  -H "Accept: text/event-stream" \
+  -H "X-API-Key: $SWARM_API_KEY" \
+  -d '{"message":"先调研多 Agent 的主要风险，再写一份决策摘要"}'
 ```
 
-确保 `call_agent` 在 supervisor 的 `allow` 列表中。
+响应头 `X-Session-Id` 返回新建的 UUID。后续请求可将它作为 `session_id` 传入。
 
-### 会话信号不生效
+## 6. 验证协作与安全契约
 
-检查 signals 目录：
 ```bash
-ls -la sessions/{session_id}/signals/
+pip install -r requirements-dev.txt
+python tests/test_all.py
+python -m pytest tests/test_mvp_contracts.py -q
 ```
 
-手动创建暂停信号：
+契约测试不消耗真实模型 token，它用确定性模型替身验证：
+
+- `researcher → writer → supervisor` 的完整委派；
+- 黑板成果注入；
+- 同一回合多个 `spawn_agent` 的真实并发时序；
+- MCP 初始化、工具发现和调用；
+- 审批超时拒绝、API Key 和 UUID 会话边界。
+
+## 7. Docker
+
 ```bash
-touch sessions/{session_id}/signals/pause
+docker compose up --build
 ```
 
----
+对外开放前至少确认：
 
-## 下一步建议
+- `SWARM_API_KEY` 已设置；
+- 由 Nginx/Caddy 等提供 HTTPS；
+- `sessions` 与 workspace 卷的权限符合预期；
+- 不把 `.env`、API Key 或会话数据提交到 Git。
 
-1. **添加更多 MCP Skills** - 参考 `config/skills.json` 添加 GitHub、SQLite 等
-2. **自定义 Agent** - 参考 `variants/agent-creation-guide.md`
-3. **生产部署** - 添加 Docker 支持和负载均衡
-4. **监控告警** - 集成 Prometheus + Grafana
+## 当前限制
 
----
-
-*现在你有一个功能完整的蜂群 Agent 系统了！*
+- 会话后端只有本地文件，Redis/SQLite 尚未实现。
+- 并行任务不是持久化队列，进程退出后不能恢复。
+- 默认没有 shell 执行工具，也没有完整操作系统沙箱。
+- 第三方 MCP server 首次启动可能由 `npx -y` 下载依赖，需要网络。

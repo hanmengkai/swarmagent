@@ -1,7 +1,6 @@
 """Signal handler — process pause/inject/resume/approval signals during agent execution."""
 import asyncio
 import time
-from pathlib import Path
 from app.session.manager import get_session_dir
 
 

@@ -1,6 +1,5 @@
 """Context injector — watch and inject context.md changes into agent execution."""
 import asyncio
-from pathlib import Path
 from app.session.manager import get_session_dir
 
 

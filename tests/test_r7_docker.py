@@ -15,14 +15,14 @@ def test_dockerfile_exists():
         print("  [SKIP] Dockerfile 不存在（待创建）")
         return True
     
-    content = dockerfile.read_text()
+    content = dockerfile.read_text(encoding="utf-8")
     
     # Check for key instructions
     required = ["FROM", "WORKDIR", "COPY", "RUN", "CMD"]
     for instruction in required:
         assert instruction in content, f"Dockerfile 缺少 {instruction}"
     
-    print(f"  [OK] Dockerfile 存在且结构完整")
+    print("  [OK] Dockerfile 存在且结构完整")
     
     return True
 
@@ -37,13 +37,13 @@ def test_docker_compose_exists():
         print("  [SKIP] docker-compose.yml 不存在（待创建）")
         return True
     
-    content = compose_file.read_text()
+    content = compose_file.read_text(encoding="utf-8")
     
     # Check for key sections
     assert "services:" in content, "缺少 services 定义"
     assert "swarmagent" in content or "app" in content, "缺少 swarmagent 服务"
     
-    print(f"  [OK] docker-compose.yml 存在")
+    print("  [OK] docker-compose.yml 存在")
     
     return True
 
@@ -58,14 +58,14 @@ def test_env_example():
         print("  [FAIL] .env.example 不存在")
         return False
     
-    content = env_example.read_text()
+    content = env_example.read_text(encoding="utf-8")
     
     # Check for key variables
     required_vars = ["MODEL_PROVIDER", "OPENAI_API_KEY"]
     for var in required_vars:
         assert var in content, f".env.example 缺少 {var}"
     
-    print(f"  [OK] .env.example 包含必要变量")
+    print("  [OK] .env.example 包含必要变量")
     
     return True
 

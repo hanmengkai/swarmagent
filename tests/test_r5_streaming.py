@@ -3,11 +3,14 @@ import asyncio
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.sse.emitter import SSEEmitter
 
 
+@pytest.mark.asyncio
 async def test_sse_events():
     """测试 SSE 事件发射."""
     print("\n[TEST] SSE 事件发射...")
@@ -35,7 +38,7 @@ async def test_sse_events():
     # Check event types (simplified - just verify we got all 6 events)
     assert len(events) == 6, f"应该有 6 个事件，实际 {len(events)} 个"
     
-    print(f"  [OK] 事件类型完整：6 种事件已覆盖")
+    print("  [OK] 事件类型完整：6 种事件已覆盖")
     
     return True
 

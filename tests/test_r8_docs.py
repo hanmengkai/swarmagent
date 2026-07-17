@@ -15,14 +15,14 @@ def test_readme_exists():
         print("  [FAIL] README.md 不存在")
         return False
     
-    content = readme.read_text()
+    content = readme.read_text(encoding="utf-8")
     
     # Check for key sections
-    required_sections = ["为什么选择", "架构概述", "快速开始", "文档索引"]
+    required_sections = ["Why SwarmAgent", "Architecture", "Quick Start", "Documentation"]
     for section in required_sections:
-        assert section in content, f"README.md 缺少 {section}"
+        assert section in content, f"README.md missing {section}"
     
-    print(f"  [OK] README.md 结构完整")
+    print("  [OK] README.md 结构完整")
     
     return True
 
@@ -37,12 +37,12 @@ def test_quickstart_exists():
         print("  [FAIL] QUICKSTART.md 不存在")
         return False
     
-    content = quickstart.read_text()
+    content = quickstart.read_text(encoding="utf-8")
     
     # Check for steps
-    assert "步骤" in content or "Step" in content, "QUICKSTART.md 缺少步骤说明"
+    assert "## 1." in content or "## Step 1" in content, "QUICKSTART.md 缺少编号步骤"
     
-    print(f"  [OK] QUICKSTART.md 存在")
+    print("  [OK] QUICKSTART.md 存在")
     
     return True
 
