@@ -13,8 +13,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.agent import Agent
+from app.core.config import AgentConfig
+from app.core.llm_client import ChatChunk
+from app.core.supervisor import SupervisorAgent
 from app.core import mcp_loader
 from app.session import manager
+from app.session.blackboard import read_blackboard
 from app.session.signal_handler import SignalHandler
 from main import app
 
@@ -154,3 +158,135 @@ def test_swarm_config_matches_published_schema() -> None:
     schema = json.loads((root / "config" / "swarm.schema.json").read_text(encoding="utf-8"))
 
     jsonschema.validate(config, schema)
+
+
+def test_session_api_rejects_non_uuid_paths(monkeypatch, tmp_path: Path) -> None:
+    """External session identifiers must not be usable as filesystem paths."""
+    monkeypatch.delenv("SWARM_API_KEY", raising=False)
+    monkeypatch.setattr(manager, "SESSIONS_DIR", tmp_path)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/sessions/not-a-uuid/context",
+            json={"content": "must not be written"},
+        )
+
+    assert response.status_code == 422
+    assert not (tmp_path / "not-a-uuid").exists()
+
+
+def test_web_ui_routes_requests_through_api_key_helper() -> None:
+    """The bundled UI must remain usable when SWARM_API_KEY is enabled."""
+    root = Path(__file__).parent.parent
+    html = (root / "static" / "index.html").read_text(encoding="utf-8")
+
+    assert "function apiFetch" in html
+    assert html.count("fetch(") == 1
+    assert "X-API-Key" in html
+
+
+def test_research_writer_supervisor_pipeline(monkeypatch, tmp_path: Path) -> None:
+    """A deterministic model double proves delegation, blackboard transfer and synthesis."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(manager, "SESSIONS_DIR", tmp_path / "sessions")
+
+    workspaces: dict[str, Path] = {}
+    configs: dict[str, AgentConfig] = {}
+    for agent_id in ("supervisor", "researcher", "writer"):
+        workspace = tmp_path / "src" / agent_id
+        workspace.mkdir(parents=True)
+        (workspace / "SOUL.md").write_text(f"You are {agent_id}.", encoding="utf-8")
+        workspaces[agent_id] = workspace
+        configs[agent_id] = AgentConfig(
+            id=agent_id,
+            name=agent_id,
+            workspace=workspace,
+            model_id=agent_id,
+            base_url="http://unused.invalid",
+            api_key="test",
+            allowed_tools=["call_agent"] if agent_id == "supervisor" else [],
+        )
+
+    class FakeLLMClient:
+        supervisor_turn = 0
+        writer_received_research = False
+
+        def __init__(self, config: AgentConfig):
+            self.agent_id = config.id
+
+        @staticmethod
+        def parse_args(arguments_str: str) -> dict:
+            return json.loads(arguments_str)
+
+        async def stream_chat(self, messages: list[dict], tools=None):
+            if self.agent_id == "researcher":
+                yield ChatChunk(type="token", content="verified research")
+                yield ChatChunk(type="done")
+                return
+            if self.agent_id == "writer":
+                FakeLLMClient.writer_received_research = "verified research" in messages[0]["content"]
+                yield ChatChunk(type="token", content="draft from research")
+                yield ChatChunk(type="done")
+                return
+
+            FakeLLMClient.supervisor_turn += 1
+            if FakeLLMClient.supervisor_turn == 1:
+                target, task = "researcher", "research the topic"
+            elif FakeLLMClient.supervisor_turn == 2:
+                target, task = "writer", "write using the research"
+            else:
+                yield ChatChunk(type="token", content="final synthesized answer")
+                yield ChatChunk(type="done")
+                return
+            yield ChatChunk(
+                type="tool_calls_done",
+                tool_calls=[{
+                    "id": f"call-{FakeLLMClient.supervisor_turn}",
+                    "type": "function",
+                    "function": {
+                        "name": "call_agent",
+                        "arguments": json.dumps({"agent_id": target, "task": task}),
+                    },
+                }],
+            )
+
+    class SilentEmitter:
+        async def emit_token(self, *args, **kwargs):
+            pass
+
+        async def emit_tool_call(self, *args, **kwargs):
+            pass
+
+        async def emit_tool_result(self, *args, **kwargs):
+            pass
+
+        async def emit_agent_switch(self, *args, **kwargs):
+            pass
+
+        async def emit_error(self, *args, **kwargs):
+            pass
+
+    import app.core.agent as agent_module
+    import app.core.supervisor as supervisor_module
+
+    monkeypatch.setattr(agent_module, "LLMClient", FakeLLMClient)
+    monkeypatch.setattr(supervisor_module, "get_agent_config", configs.__getitem__)
+    monkeypatch.setattr(
+        agent_module,
+        "get_producer_key",
+        lambda agent_id: {"researcher": "research_result", "writer": "content_draft"}.get(agent_id),
+    )
+    monkeypatch.setattr(
+        "app.session.blackboard._load_subscriptions",
+        lambda: {"writer": ["research_result"]},
+    )
+
+    session_id = manager.create_session()
+    supervisor = SupervisorAgent(configs["supervisor"], session_id, SilentEmitter())
+    result = asyncio.run(supervisor.run("produce an evidence-based article"))
+    blackboard = read_blackboard(session_id)
+
+    assert result == "final synthesized answer"
+    assert FakeLLMClient.writer_received_research is True
+    assert blackboard["research_result"]["value"] == "verified research"
+    assert blackboard["content_draft"]["value"] == "draft from research"
