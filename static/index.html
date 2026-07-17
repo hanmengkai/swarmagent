@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SwarmAgent</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <style>
@@ -382,7 +383,7 @@ function addAgentMessage(agentId, markdown) {
   messagesEl.appendChild(el);
   const bubble = el.querySelector('.bubble');
   if (markdown) {
-    bubble.innerHTML = marked.parse(markdown);
+    bubble.innerHTML = renderMarkdown(markdown);
     hljs.highlightAll();
   }
   scrollBottom();
@@ -409,6 +410,10 @@ function addToolEvent(agentId, type, name) {
 
 function escapeHtml(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderMarkdown(markdown) {
+  return DOMPurify.sanitize(marked.parse(markdown));
 }
 
 function scrollBottom() {
@@ -527,7 +532,7 @@ function ensureBubble(agentId) {
 function flushBubble() {
   if (!currentBubble || !currentBubbleText) return;
   currentBubble.classList.remove('typing-cursor');
-  currentBubble.innerHTML = marked.parse(currentBubbleText);
+  currentBubble.innerHTML = renderMarkdown(currentBubbleText);
   hljs.highlightAll();
   currentBubble = null;
   currentBubbleText = '';
@@ -589,7 +594,7 @@ let finalOutputText  = '';
 function showFinalOutput(markdown) {
   if (!markdown.trim()) return;
   finalOutputText = markdown;
-  outputBody.innerHTML = marked.parse(markdown);
+  outputBody.innerHTML = renderMarkdown(markdown);
   hljs.highlightAll();
   outputPanel.classList.add('open');
 }
