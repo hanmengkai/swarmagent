@@ -6,4 +6,5 @@ pydantic>=2.7.0
 aiofiles>=23.2.1
 jsonschema>=4.20.0
 structlog>=24.0.0
+mcp>=1.27,<2
 playwright>=1.40.0  # For browser automation (optional)

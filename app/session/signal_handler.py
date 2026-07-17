@@ -45,12 +45,13 @@ class SignalHandler:
         gate_id: str,
         description: str,
         timeout_seconds: int = 600,
+        required: bool = True,
     ) -> bool:
         """
         Request user approval for a high-risk operation.
 
         Creates an approval-request file and waits for approve/deny signal.
-        Returns True if approved (or timeout with auto_approve), False if denied.
+        Required gates fail closed on timeout; optional gates may auto-approve.
         """
         ts = int(time.time() * 1000)
         request_file = self.signals_dir / f"approval-request-{gate_id}-{ts}.txt"
@@ -76,9 +77,9 @@ class SignalHandler:
             await asyncio.sleep(1.0)
             elapsed += 1.0
 
-        # Timeout → auto-approve (matches swarm.json onTimeout: "auto_approve")
+        # Required safety gates must never become approved merely due to silence.
         request_file.unlink(missing_ok=True)
-        return True
+        return not required
 
 
 def create_pause_signal(session_id: str) -> None:

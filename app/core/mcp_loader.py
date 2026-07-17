@@ -1,11 +1,26 @@
-"""MCP Skills Loader — load and execute MCP servers as tools."""
-import json
+"""MCP Skills loader backed by the official MCP Python SDK."""
 import asyncio
-import subprocess
+import json
+import os
+import re
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, AsyncIterator
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 _MCP_SERVERS: dict[str, dict] = {}
+_PLACEHOLDER = re.compile(r"\$\{([A-Z0-9_]+)(?::-(.*?))?\}")
+
+
+def _expand(value: str) -> str:
+    """Expand both $VAR and ${VAR:-default} configuration syntax."""
+    def replace(match: re.Match) -> str:
+        name, default = match.group(1), match.group(2) or ""
+        return os.environ.get(name, default)
+
+    return os.path.expandvars(_PLACEHOLDER.sub(replace, value))
 
 
 def load_mcp_config(config_path: str = "config/skills.json") -> None:
@@ -18,53 +33,56 @@ def load_mcp_config(config_path: str = "config/skills.json") -> None:
     _MCP_SERVERS.update(config.get("mcpServers", {}))
 
 
+@asynccontextmanager
+async def open_mcp_session(server_config: dict) -> AsyncIterator[ClientSession]:
+    """Open and initialize a stdio MCP client session."""
+    command = _expand(server_config["command"])
+    command_args = [_expand(str(arg)) for arg in server_config.get("args", [])]
+    environment = os.environ.copy()
+    environment.update({key: _expand(str(value)) for key, value in server_config.get("env", {}).items()})
+    params = StdioServerParameters(command=command, args=command_args, env=environment)
+
+    async with stdio_client(params) as (read_stream, write_stream):
+        async with ClientSession(read_stream, write_stream) as session:
+            yield session
+
+
+def _format_tool_result(result: Any) -> str:
+    structured = getattr(result, "structuredContent", None)
+    if structured is not None:
+        return json.dumps(structured, ensure_ascii=False)
+
+    parts: list[str] = []
+    for block in getattr(result, "content", []):
+        text = getattr(block, "text", None)
+        if text is not None:
+            parts.append(text)
+        else:
+            parts.append(str(block))
+    return "\n".join(parts)
+
+
 async def call_mcp_tool(server_name: str, tool_name: str, args: dict[str, Any]) -> str:
-    """Execute an MCP tool via subprocess."""
+    """Discover and execute an MCP tool through an initialized SDK session."""
     if server_name not in _MCP_SERVERS:
         return f"[MCP错误] 未知服务: {server_name}"
 
-    server_config = _MCP_SERVERS[server_name]
-    command = server_config["command"]
-    cmd_args = server_config.get("args", [])
-    env = server_config.get("env", {})
-
-    # Expand env variables
-    import os
-    expanded_env = os.environ.copy()
-    for k, v in env.items():
-        expanded_env[k] = os.path.expandvars(v)
-
-    # Build request payload
-    request = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": f"tools/{tool_name}",
-        "params": args,
-    }
-
     try:
-        proc = await asyncio.create_subprocess_exec(
-            command,
-            *cmd_args,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env=expanded_env,
-        )
+        async with open_mcp_session(_MCP_SERVERS[server_name]) as session:
+            await asyncio.wait_for(session.initialize(), timeout=30)
+            discovered = await asyncio.wait_for(session.list_tools(), timeout=30)
+            available = {tool.name for tool in discovered.tools}
+            if tool_name not in available:
+                return f"[MCP错误] 服务 {server_name} 未提供工具: {tool_name}"
 
-        stdout, stderr = await asyncio.wait_for(
-            proc.communicate(json.dumps(request).encode()),
-            timeout=30,
-        )
-
-        if proc.returncode != 0:
-            return f"[MCP错误] {stderr.decode()}"
-
-        response = json.loads(stdout.decode())
-        if "error" in response:
-            return f"[MCP错误] {response['error']}"
-
-        return json.dumps(response.get("result", {}), ensure_ascii=False)
+            result = await asyncio.wait_for(
+                session.call_tool(tool_name, arguments=args),
+                timeout=30,
+            )
+            rendered = _format_tool_result(result)
+            if getattr(result, "isError", False):
+                return f"[MCP错误] {rendered}"
+            return rendered
 
     except asyncio.TimeoutError:
         return "[MCP错误] 执行超时"

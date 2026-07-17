@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
 
 from app.core.logging_config import setup_logging, get_logger
+from app.core.security import APIKeyMiddleware
 from app.api.chat import router as chat_router
 from app.api.sessions import router as sessions_router
 from app.api.session_control import router as session_control_router
@@ -14,7 +15,8 @@ from app.api.health import router as health_router
 setup_logging(log_level="INFO", log_format="console")
 logger = get_logger("main")
 
-app = FastAPI(title="SwarmAgent", version="0.1.0")
+app = FastAPI(title="SwarmAgent", version="2.1.0")
+app.add_middleware(APIKeyMiddleware)
 
 # API routers
 app.include_router(health_router)

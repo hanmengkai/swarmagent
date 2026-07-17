@@ -55,6 +55,7 @@
             "required": ["id", "name", "workspace", "model", "tools"],
             "additionalProperties": false,
             "properties": {
+              "_note": { "type": "string", "description": "仅供维护者阅读的配置注释" },
               "id": {
                 "type": "string",
                 "description": "Agent 唯一标识符，用于 call_agent/spawn_agent",

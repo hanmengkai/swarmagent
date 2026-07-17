@@ -105,22 +105,7 @@ class Agent:
                 "tool_calls": pending_tool_calls,
             })
 
-            # Execute each tool call
-            for tc in pending_tool_calls:
-                tool_name = tc["function"]["name"]
-                args = LLMClient.parse_args(tc["function"]["arguments"])
-
-                await self.emitter.emit_tool_call(self.agent_id, tool_name, args)
-
-                result = await self.handle_tool_call(tool_name, args)
-
-                await self.emitter.emit_tool_result(self.agent_id, tool_name, str(result))
-
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc["id"],
-                    "content": str(result),
-                })
+            messages.extend(await self.execute_tool_calls(pending_tool_calls))
 
             # Save checkpoint after each iteration (enables resume on failure)
             self._checkpoints.save(
@@ -138,6 +123,37 @@ class Agent:
         self._checkpoints.cleanup(self.agent_id, keep_last=0)
 
         return full_text
+
+    async def execute_tool_calls(self, tool_calls: list[dict]) -> list[dict]:
+        """Execute one model turn of tool calls.
+
+        ``spawn_agent`` calls are independent by definition, so a turn made
+        entirely of spawn calls is joined concurrently. Mixed or mutating
+        tool calls remain ordered to avoid surprising side effects.
+        """
+        async def execute_one(tool_call: dict) -> dict:
+            tool_name = tool_call["function"]["name"]
+            args = LLMClient.parse_args(tool_call["function"]["arguments"])
+            await self.emitter.emit_tool_call(self.agent_id, tool_name, args)
+            result = await self.handle_tool_call(tool_name, args)
+            await self.emitter.emit_tool_result(self.agent_id, tool_name, str(result))
+            return {
+                "role": "tool",
+                "tool_call_id": tool_call["id"],
+                "content": str(result),
+            }
+
+        if tool_calls and all(
+            call["function"]["name"] == "spawn_agent" for call in tool_calls
+        ):
+            return list(await __import__("asyncio").gather(
+                *(execute_one(call) for call in tool_calls)
+            ))
+
+        results = []
+        for tool_call in tool_calls:
+            results.append(await execute_one(tool_call))
+        return results
 
     async def handle_tool_call(self, tool_name: str, args: dict) -> str:
         from app.session.signal_handler import SignalHandler
