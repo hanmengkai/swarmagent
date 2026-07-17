@@ -9,7 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import jsonschema
-import pytest
 from fastapi.testclient import TestClient
 
 from app.core.agent import Agent
@@ -183,6 +182,16 @@ def test_web_ui_routes_requests_through_api_key_helper() -> None:
     assert "function apiFetch" in html
     assert html.count("fetch(") == 1
     assert "X-API-Key" in html
+
+
+def test_web_ui_sanitizes_rendered_markdown() -> None:
+    """Model-produced Markdown must be sanitized before it reaches innerHTML."""
+    root = Path(__file__).parent.parent
+    html = (root / "static" / "index.html").read_text(encoding="utf-8")
+
+    assert "DOMPurify" in html
+    assert "function renderMarkdown" in html
+    assert "innerHTML = marked.parse" not in html
 
 
 def test_research_writer_supervisor_pipeline(monkeypatch, tmp_path: Path) -> None:
